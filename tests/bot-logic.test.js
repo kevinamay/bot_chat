@@ -1,0 +1,195 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { loadConfig } from '../src/config.js';
+import { getReplyForNow, isWithinWorkHours } from '../src/schedule.js';
+import { DailyStateStore } from '../src/state.js';
+import { createMessageHandler } from '../src/bot.js';
+import {
+  extractContactInfo,
+  isPrivateChatJid,
+  isSelfChat,
+  isStaleMessage,
+  isUserChatMessage,
+} from '../src/filter.js';
+
+const baseConfig = loadConfig({
+  TIMEZONE: 'Asia/Jakarta',
+  WORK_DAYS: '1,2,3,4,5,6',
+  WORK_START: '08:00',
+  WORK_END: '17:00',
+  WORK_HOURS_MESSAGE: 'Pesan jam kerja',
+  AFTER_HOURS_MESSAGE: 'Pesan luar jam kerja',
+});
+
+test('jadwal jam kerja: Senin-Sabtu 08:00-17:00 WIB, Minggu libur', () => {
+  // 2026-12-14 adalah hari Senin
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-14T07:59:00+07:00')), false);
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-14T08:00:00+07:00')), true);
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-14T15:30:00+07:00')), true);
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-14T17:00:00+07:00')), false);
+
+  // 2026-12-19 adalah hari Sabtu
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-19T16:59:00+07:00')), true);
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-19T17:00:00+07:00')), false);
+
+  // 2026-12-20 adalah hari Minggu (dianggap di luar jam kerja)
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-20T10:00:00+07:00')), false);
+
+  const workReply = getReplyForNow(baseConfig, new Date('2026-12-14T09:00:00+07:00'));
+  assert.equal(workReply.mode, 'JAM_KERJA');
+  assert.equal(workReply.text, 'Pesan jam kerja');
+
+  const afterReply = getReplyForNow(baseConfig, new Date('2026-12-20T10:00:00+07:00'));
+  assert.equal(afterReply.mode, 'LUAR_JAM_KERJA');
+  assert.equal(afterReply.text, 'Pesan luar jam kerja');
+});
+
+test('DailyStateStore: persist saat restart & otomatis reset jam 00:00 WIB', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-bot-test-'));
+  const statePath = path.join(tmpDir, 'daily-state.json');
+
+  try {
+    const day1 = new Date('2026-12-14T14:00:00+07:00');
+    const day1Late = new Date('2026-12-14T23:59:59+07:00');
+    const day2Midnight = new Date('2026-12-15T00:00:01+07:00');
+
+    const store1 = new DailyStateStore(statePath, 'Asia/Jakarta');
+    assert.equal(store1.isHandledToday('628111@s.whatsapp.net', day1), false);
+
+    store1.markBotReplied('628111@s.whatsapp.net', 'JAM_KERJA', day1);
+    store1.markAdminPaused('628222@s.whatsapp.net', day1);
+
+    // Simulasi restart bot di hari yang sama -> status harus tetap tersimpan
+    const store2 = new DailyStateStore(statePath, 'Asia/Jakarta');
+    assert.equal(store2.isHandledToday('628111@s.whatsapp.net', day1Late), true);
+    assert.equal(store2.isHandledToday('628222@s.whatsapp.net', day1Late), true);
+    assert.equal(store2.getRecord('628222@s.whatsapp.net', day1Late)?.status, 'admin_paused');
+
+    // Ganti hari 00:00 WIB -> otomatis reset
+    assert.equal(store2.isHandledToday('628111@s.whatsapp.net', day2Midnight), false);
+    assert.equal(store2.isHandledToday('628222@s.whatsapp.net', day2Midnight), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('filter JID: hanya chat pribadi, abaikan grup/status/channel', () => {
+  assert.equal(isPrivateChatJid('6281234567890@s.whatsapp.net'), true);
+  assert.equal(isPrivateChatJid('123456789@lid'), true);
+  assert.equal(isPrivateChatJid('120363012345@g.us'), false);
+  assert.equal(isPrivateChatJid('status@broadcast'), false);
+  assert.equal(isPrivateChatJid('120363012345@newsletter'), false);
+  assert.equal(isPrivateChatJid(''), false);
+});
+
+test('filter pesan: terima chat asli, abaikan reaksi/protocol/self-chat/stale', () => {
+  assert.equal(isUserChatMessage({ message: { conversation: 'Halo' } }), true);
+  assert.equal(
+    isUserChatMessage({ message: { ephemeralMessage: { message: { conversation: 'Halo' } } } }),
+    true
+  );
+  assert.equal(isUserChatMessage({ message: { reactionMessage: { text: '👍' } } }), false);
+  assert.equal(isUserChatMessage({ message: { protocolMessage: { type: 0 } } }), false);
+  assert.equal(isUserChatMessage({ messageStubType: 2, message: { conversation: 'x' } }), false);
+
+  const info = extractContactInfo({
+    key: { remoteJid: '6281234567890:12@s.whatsapp.net' },
+  });
+  assert.equal(info.contactKey, '6281234567890@s.whatsapp.net');
+  assert.equal(info.phoneNumber, '6281234567890');
+  assert.equal(isSelfChat(info, new Set(['6281234567890'])), true);
+  assert.equal(isSelfChat(info, new Set(['6289999999999'])), false);
+
+  const nowMs = Date.UTC(2026, 11, 14, 8, 0, 0);
+  const freshTs = Math.floor((nowMs - 30_000) / 1000);
+  const oldTs = Math.floor((nowMs - 600_000) / 1000);
+  assert.equal(isStaleMessage({ messageTimestamp: freshTs }, 300, nowMs), false);
+  assert.equal(isStaleMessage({ messageTimestamp: oldTs }, 300, nowMs), true);
+});
+
+test('end-to-end handler: auto-reply 1x/hari, auto-pause admin, dan self-test !testbot', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-e2e-test-'));
+  const statePath = path.join(tmpDir, 'daily-state.json');
+
+  try {
+    const fixedNow = new Date('2026-12-14T15:30:00+07:00');
+    const fixedTs = Math.floor(fixedNow.getTime() / 1000);
+    const stateStore = new DailyStateStore(statePath, 'Asia/Jakarta');
+    const ownIds = new Set(['6281111111111@s.whatsapp.net', '6281111111111']);
+    const sentMessages = [];
+    const presences = [];
+
+    const mockSock = {
+      async sendPresenceUpdate(type, jid) {
+        presences.push({ type, jid });
+      },
+      async sendMessage(jid, content) {
+        const id = `BOT-${sentMessages.length + 1}`;
+        sentMessages.push({ id, jid, text: content.text });
+        return { key: { id } };
+      },
+    };
+
+    const handler = createMessageHandler({
+      config: { ...baseConfig, replyDelayMinMs: 0, replyDelayMaxMs: 0 },
+      stateStore,
+      ownIds,
+      log: () => {},
+      nowFn: () => fixedNow,
+      sleepFn: async () => {},
+    });
+
+    // 1) Pelanggan A chat ke admin -> bot balas 1x
+    await handler(mockSock, {
+      key: { id: 'M1', remoteJid: '6281234567890@s.whatsapp.net', fromMe: false },
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Halo admin' },
+    });
+    assert.equal(sentMessages.length, 1);
+    assert.equal(sentMessages[0].jid, '6281234567890@s.whatsapp.net');
+    assert.equal(sentMessages[0].text, 'Pesan jam kerja');
+    assert.equal(presences[0].type, 'composing');
+    assert.equal(presences[1].type, 'paused');
+
+    // 2) Pelanggan A chat kedua kali hari ini -> bot diam
+    await handler(mockSock, {
+      key: { id: 'M2', remoteJid: '6281234567890@s.whatsapp.net', fromMe: false },
+      messageTimestamp: fixedTs,
+      message: { conversation: 'P' },
+    });
+    assert.equal(sentMessages.length, 1);
+
+    // 3) Admin membalas manual ke Pelanggan B -> auto-pause, lalu Pelanggan B chat -> bot diam
+    await handler(mockSock, {
+      key: { id: 'M3', remoteJid: '6289876543210@s.whatsapp.net', fromMe: true },
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Halo, ada yang bisa dibantu?' },
+    });
+    await handler(mockSock, {
+      key: { id: 'M4', remoteJid: '6289876543210@s.whatsapp.net', fromMe: false },
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Saya mau tanya harga' },
+    });
+    assert.equal(sentMessages.length, 1);
+    assert.equal(
+      stateStore.getRecord('6289876543210@s.whatsapp.net', fixedNow)?.status,
+      'admin_paused'
+    );
+
+    // 4) Admin kirim !testbot ke diri sendiri (Message Yourself) -> bot balas pesan uji coba
+    await handler(mockSock, {
+      key: { id: 'M5', remoteJid: '6281111111111@s.whatsapp.net', fromMe: true },
+      messageTimestamp: fixedTs,
+      message: { conversation: '!testbot' },
+    });
+    assert.equal(sentMessages.length, 2);
+    assert.equal(sentMessages[1].jid, '6281111111111@s.whatsapp.net');
+    assert.match(sentMessages[1].text, /TEST BOT \| JAM_KERJA/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
