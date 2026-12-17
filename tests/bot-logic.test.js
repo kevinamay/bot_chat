@@ -318,6 +318,8 @@ test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause 
     });
     assert.equal(sentPayloads.length, 8);
     assert.match(sentPayloads[7].content.interactive.body, /Rungkut Industri III\/27A/);
+    assert.match(sentPayloads[7].content.interactive.body, /maps\.app\.goo\.gl\/TUfEKgp7Mpuw8ntN8/);
+    assert.match(sentPayloads[7].content.interactive.body, /maps\.app\.goo\.gl\/Fmfe9x2CxzNP7FJTA/);
 
     // 6) Admin asli membalas manual -> auto-pause, lalu pelanggan ketik "1" pun bot tetap diam!
     await handler(mockSock, {
