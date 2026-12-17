@@ -63,14 +63,27 @@ export class DailyStateStore {
     return this.data.contacts[contactKey] || null;
   }
 
-  markBotReplied(contactKey, mode, date = new Date(), menuStage = 'main') {
+  markBotReplied(contactKey, mode, date = new Date(), options = {}) {
     this._ensureToday(date);
+    const menuStage = typeof options === 'string' ? options : options.menuStage || 'main';
+    const menuSent = typeof options === 'object' ? Boolean(options.menuSent) : false;
     this.data.contacts[contactKey] = {
       status: 'bot_replied',
       mode,
       menuStage,
+      menuSent,
       updatedAt: date.toISOString(),
     };
+    this._save();
+  }
+
+  markMenuSent(contactKey, date = new Date(), menuStage = 'main') {
+    this._ensureToday(date);
+    const existing = this.data.contacts[contactKey];
+    if (!existing || existing.status === 'admin_paused') return;
+    existing.menuSent = true;
+    existing.menuStage = menuStage;
+    existing.updatedAt = date.toISOString();
     this._save();
   }
 

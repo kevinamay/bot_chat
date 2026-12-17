@@ -81,11 +81,15 @@ export function createMessageHandler({
   ownIds,
   botSentMessageIds = new Map(),
   inProgressContacts = new Set(),
+  pendingMenuTimers = new Map(),
   rememberBotMessage,
+  getSocket,
   log = (message) => logInfo(config, message),
   nowFn = () => new Date(),
   sleepFn = sleep,
   fetchImageFn = fetchProductImageBuffer,
+  setTimeoutFn = setTimeout,
+  clearTimeoutFn = clearTimeout,
 }) {
   let selfMenuStage = null;
   const trackBotMessage =
@@ -94,6 +98,16 @@ export function createMessageHandler({
       if (!id) return;
       botSentMessageIds.set(id, Date.now());
     });
+
+  function cancelPendingMenuTimer(contactKey) {
+    const existingTimer = pendingMenuTimers.get(contactKey);
+    if (existingTimer) {
+      clearTimeoutFn(existingTimer);
+      pendingMenuTimers.delete(contactKey);
+      return true;
+    }
+    return false;
+  }
 
   async function sendWithFallback(sock, jid, { interactivePayload, fallbackTextPayload }, contextLabel) {
     try {
@@ -107,15 +121,55 @@ export function createMessageHandler({
     }
   }
 
-  async function sendWelcomeReply(sock, contact, displayName, reply) {
-    if (config.menu) {
-      const payloads = buildWelcomeMenuPayload(config.menu, {
-        inWorkHours: reply.inWorkHours,
-        displayName,
-      });
-      return await sendWithFallback(sock, contact.replyJid, payloads, reply.mode);
-    }
-    return await sock.sendMessage(contact.replyJid, { text: reply.text });
+  async function sendInteractiveMenu(sock, contact, displayName, reply) {
+    const payloads = buildWelcomeMenuPayload(config.menu, {
+      inWorkHours: reply.inWorkHours,
+      displayName,
+    });
+    return await sendWithFallback(sock, contact.replyJid, payloads, reply.mode);
+  }
+
+  function scheduleMenuFollowUp(fallbackSock, contact, displayName) {
+    if (!config.menu) return;
+    if (pendingMenuTimers.has(contact.contactKey)) return;
+
+    const delayMs = config.menuDelayMs ?? 120_000;
+    const timer = setTimeoutFn(async () => {
+      pendingMenuTimers.delete(contact.contactKey);
+      try {
+        const current = stateStore.getRecord(contact.contactKey, nowFn());
+        if (!current || current.status === 'admin_paused' || current.menuSent) {
+          return;
+        }
+
+        const sock = (typeof getSocket === 'function' ? getSocket() : null) || fallbackSock;
+        if (!sock) return;
+
+        await sock.sendPresenceUpdate('composing', contact.replyJid).catch(() => {});
+        await sleepFn(Math.min(randomDelayMs(config.replyDelayMinMs, config.replyDelayMaxMs), 1500));
+
+        // Cek ulang setelah jeda mengetik — batalkan jika admin baru saja membalas
+        const latest = stateStore.getRecord(contact.contactKey, nowFn());
+        if (!latest || latest.status === 'admin_paused' || latest.menuSent) {
+          await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
+          return;
+        }
+
+        const reply = getReplyForNow(config, nowFn());
+        const sent = await sendInteractiveMenu(sock, contact, displayName, reply);
+        trackBotMessage(sent?.key?.id);
+        stateStore.markMenuSent(contact.contactKey, nowFn(), 'main');
+        await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
+
+        log(
+          `[AUTO-MENU | ${reply.mode}] Admin belum membalas setelah ${config.menuDelaySeconds}d -> menu interaktif terkirim ke ${contact.phoneNumber || contact.contactKey}`
+        );
+      } catch (err) {
+        log(`[AUTO-MENU] Gagal mengirim menu lanjutan ke ${contact.phoneNumber || contact.contactKey}: ${err?.message || err}`);
+      }
+    }, delayMs);
+
+    pendingMenuTimers.set(contact.contactKey, timer);
   }
 
   async function sendCategoryProductsWithPhotos(sock, contact, category, { checkAdminPause = true } = {}) {
@@ -174,7 +228,7 @@ export function createMessageHandler({
 
   async function sendMenuSelectionReply(sock, contact, displayName, match, reply, { isSelf = false } = {}) {
     if (match.type === 'home') {
-      const sent = await sendWelcomeReply(sock, contact, displayName, reply);
+      const sent = await sendInteractiveMenu(sock, contact, displayName, reply);
       trackBotMessage(sent?.key?.id);
       return { nextStage: 'main', label: 'Menu Utama' };
     }
@@ -206,18 +260,21 @@ export function createMessageHandler({
 
     const reply = getReplyForNow(config, nowFn());
     const displayName = extractDisplayName(msg);
-    let sent;
-    if (config.menu) {
-      sent = await sendWelcomeReply(sock, contact, displayName, reply);
-      selfMenuStage = 'main';
-    } else {
-      sent = await sock.sendMessage(contact.replyJid, {
-        text: `[TEST BOT | ${reply.mode}]\n${reply.text}`,
-      });
-    }
-    trackBotMessage(sent?.key?.id);
+    const firstSent = await sock.sendMessage(contact.replyJid, {
+      text: config.menu ? reply.text : `[TEST BOT | ${reply.mode}]\n${reply.text}`,
+    });
+    trackBotMessage(firstSent?.key?.id);
     await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
-    log(`[SELF-TEST | ${reply.mode}] Balasan uji coba terkirim ke diri sendiri (jeda ${delayMs}ms)`);
+    log(`[SELF-TEST | ${reply.mode}] Pesan awal terkirim ke diri sendiri (jeda ${delayMs}ms)`);
+
+    if (config.menu) {
+      // Pada uji coba mandiri (!testbot), tampilkan menu lanjutan setelah jeda singkat 5 detik
+      await sleepFn(5000);
+      const menuSent = await sendInteractiveMenu(sock, contact, displayName, reply);
+      trackBotMessage(menuSent?.key?.id);
+      selfMenuStage = 'main';
+      log(`[SELF-TEST | ${reply.mode}] Menu interaktif lanjutan terkirim ke diri sendiri.`);
+    }
   }
 
   return async function handleSingleMessage(sock, msg) {
@@ -274,10 +331,11 @@ export function createMessageHandler({
       if (!isUserChatMessage(msg)) return;
 
       const existing = stateStore.getRecord(contact.contactKey, nowFn());
+      const canceledTimer = cancelPendingMenuTimer(contact.contactKey);
       if (!existing || existing.status !== 'admin_paused') {
         stateStore.markAdminPaused(contact.contactKey, nowFn());
         log(
-          `[AUTO-PAUSE] Admin membalas manual ke ${contact.phoneNumber || contact.contactKey} -> bot diam untuk nomor ini sampai jam 00:00.`
+          `[AUTO-PAUSE] Admin membalas manual ke ${contact.phoneNumber || contact.contactKey}${canceledTimer ? ' (timer menu dibatalkan)' : ''} -> bot diam untuk nomor ini sampai jam 00:00.`
         );
       }
       return;
@@ -304,14 +362,16 @@ export function createMessageHandler({
 
     const currentStage = existingRecord?.menuStage || 'main';
     const plainText = extractMessageText(msg);
-    const menuMatch = config.menu
-      ? matchMenuSelection(config.menu, msg, plainText, {
-          stage: currentStage,
-          catalog: config.catalog,
-        })
-      : null;
+    // Hanya terima interaksi menu jika menu interaktif memang sudah dikirim ke kontak ini
+    const menuMatch =
+      config.menu && existingRecord?.menuSent
+        ? matchMenuSelection(config.menu, msg, plainText, {
+            stage: currentStage,
+            catalog: config.catalog,
+          })
+        : null;
 
-    // Jika sudah dibalas bot hari ini: hanya proses bila pelanggan klik tombol / pilih opsi menu / pilih nomor kategori
+    // Jika sudah dibalas bot hari ini: hanya proses bila menu sudah tampil & pelanggan memilih opsi/kategori
     if (existingRecord && !menuMatch) {
       return;
     }
@@ -356,14 +416,23 @@ export function createMessageHandler({
           `[MENU REPLY | ${label}] Terkirim ke ${contact.phoneNumber || contact.contactKey} (jeda ${delayMs}ms)`
         );
       } else {
-        const sent = await sendWelcomeReply(sock, contact, displayName, reply);
+        // Tahap 1: Kirim pesan sambutan awal dulu ("Halo! Terima kasih sudah menghubungi kami...")
+        const sent = await sock.sendMessage(contact.replyJid, { text: reply.text });
         trackBotMessage(sent?.key?.id);
-        stateStore.markBotReplied(contact.contactKey, reply.mode, nowFn(), 'main');
+        stateStore.markBotReplied(contact.contactKey, reply.mode, nowFn(), {
+          menuStage: 'pending_menu',
+          menuSent: false,
+        });
         await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
 
         log(
-          `[AUTO-REPLY | ${reply.mode}${config.menu ? ' + MENU' : ''}] Terkirim ke ${contact.phoneNumber || contact.contactKey} (jeda ${delayMs}ms)`
+          `[AUTO-REPLY | ${reply.mode}] Pesan awal terkirim ke ${contact.phoneNumber || contact.contactKey} (jeda ${delayMs}ms)${config.menu ? ` -> menu dijadwalkan ${config.menuDelaySeconds} detik lagi jika admin belum balas` : ''}`
         );
+
+        // Tahap 2: Jadwalkan menu interaktif otomatis jika admin belum membalas dalam X detik
+        if (config.menu) {
+          scheduleMenuFollowUp(sock, contact, displayName);
+        }
       }
     } finally {
       inProgressContacts.delete(contact.contactKey);
@@ -376,6 +445,7 @@ export async function startBot(config, options = {}) {
   const stateStore = new DailyStateStore(config.stateFile, config.timezone);
   const botSentMessageIds = new Map();
   const inProgressContacts = new Set();
+  const pendingMenuTimers = new Map();
   const ownIds = new Set();
 
   let activeSocket = null;
@@ -399,7 +469,9 @@ export async function startBot(config, options = {}) {
     ownIds,
     botSentMessageIds,
     inProgressContacts,
+    pendingMenuTimers,
     rememberBotMessage,
+    getSocket: () => activeSocket,
   });
 
   function updateOwnIds(user) {
@@ -557,6 +629,10 @@ export async function startBot(config, options = {}) {
     if (isShuttingDown) return;
     isShuttingDown = true;
     if (reconnectTimer) clearTimeout(reconnectTimer);
+    for (const timer of pendingMenuTimers.values()) {
+      clearTimeout(timer);
+    }
+    pendingMenuTimers.clear();
     removeQrImageIfExists(config.qrImagePath);
     logInfo(config, 'Menghentikan bot dengan aman...');
     try {

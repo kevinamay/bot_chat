@@ -75,6 +75,7 @@ export function loadConfig(env = process.env) {
   const loadedMenu = menuEnabled ? loadMenuConfig(menuFile) : null;
   const menu = loadedMenu && loadedMenu.enabled !== false ? loadedMenu : null;
   const catalog = menu ? loadCatalog(catalogFile) : null;
+  const menuDelaySeconds = parsePositiveInt(env.MENU_DELAY_SECONDS, 120);
   const maxPhotosPerCategory = parsePositiveInt(env.MAX_PHOTOS_PER_CATEGORY, 6);
 
   return {
@@ -84,6 +85,8 @@ export function loadConfig(env = process.env) {
     qrImagePath: path.join(ROOT_DIR, 'qr.png'),
     menuFile,
     menu,
+    menuDelaySeconds,
+    menuDelayMs: menuDelaySeconds * 1000,
     catalogFile,
     catalog,
     maxPhotosPerCategory,

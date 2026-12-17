@@ -195,7 +195,7 @@ test('end-to-end handler: auto-reply 1x/hari, auto-pause admin, dan self-test !t
   }
 });
 
-test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause admin', async () => {
+test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika admin belum balas -> katalog + foto -> auto-pause', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-menu-test-'));
   const statePath = path.join(tmpDir, 'daily-state.json');
 
@@ -208,7 +208,10 @@ test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause 
       WORK_DAYS: '1,2,3,4,5,6',
       WORK_START: '08:00',
       WORK_END: '17:00',
+      WORK_HOURS_MESSAGE:
+        'Halo! Terima kasih sudah menghubungi kami.\\nMohon tunggu sesaat lagi, admin akan membalas secepatnya 🙏',
       MENU_ENABLED: 'true',
+      MENU_DELAY_SECONDS: '120',
       REPLY_DELAY_MIN_MS: '0',
       REPLY_DELAY_MAX_MS: '0',
     });
@@ -216,6 +219,7 @@ test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause 
 
     const ownIds = new Set(['6281111111111@s.whatsapp.net', '6281111111111']);
     const sentPayloads = [];
+    const scheduled = [];
 
     const mockSock = {
       async sendPresenceUpdate() {},
@@ -234,9 +238,17 @@ test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause 
       nowFn: () => fixedNow,
       sleepFn: async () => {},
       fetchImageFn: async () => Buffer.from('fake-jpeg-bytes'),
+      setTimeoutFn: (fn, ms) => {
+        const entry = { fn, ms, cleared: false };
+        scheduled.push(entry);
+        return entry;
+      },
+      clearTimeoutFn: (entry) => {
+        if (entry) entry.cleared = true;
+      },
     });
 
-    // 1) Pelanggan "Sarah" chat pertama kali -> dapat sapaan "Hai kak Sarah 👋" + 3 tombol
+    // 1) Pelanggan "Sarah" chat pertama kali -> keluar pesan sambutan singkat dulu (BELUM menu!)
     await handler(mockSock, {
       key: { id: 'U1', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
@@ -244,23 +256,30 @@ test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause 
       message: { conversation: 'Halo kak' },
     });
     assert.equal(sentPayloads.length, 1);
-    assert.match(sentPayloads[0].content.interactive.body, /Hai kak Sarah 👋/);
-    assert.match(sentPayloads[0].content.interactive.body, /Asia Plastik/);
-    assert.deepEqual(
-      sentPayloads[0].content.interactive.nativeFlow.buttons.map((b) => b.text),
-      ['Informasi Produk', 'Lokasi & Jam Buka', 'Hubungi CS']
-    );
+    assert.match(sentPayloads[0].content.text, /Halo! Terima kasih sudah menghubungi kami/);
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0].ms, 120_000);
 
-    // 2) Pelanggan chat bebas lagi (bukan opsi menu) -> bot diam (tidak spam)
+    // 2) Sebelum timer habis, pelanggan chat lagi -> tidak kirim sambutan dobel & tidak memicu menu dulu
     await handler(mockSock, {
       key: { id: 'U2', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
       messageTimestamp: fixedTs,
-      message: { conversation: 'Mau tanya dong' },
+      message: { conversation: '1' },
     });
     assert.equal(sentPayloads.length, 1);
 
-    // 3) Pelanggan klik tombol "Informasi Produk" -> masuk stage "products" (daftar 15 kategori)
+    // 3) Timer 120 detik jatuh tempo dan admin belum membalas -> menu interaktif otomatis keluar!
+    await scheduled[0].fn();
+    assert.equal(sentPayloads.length, 2);
+    assert.match(sentPayloads[1].content.interactive.body, /Hai kak Sarah 👋/);
+    assert.match(sentPayloads[1].content.interactive.body, /Asia Plastik/);
+    assert.deepEqual(
+      sentPayloads[1].content.interactive.nativeFlow.buttons.map((b) => b.text),
+      ['Informasi Produk', 'Lokasi & Jam Buka', 'Hubungi CS']
+    );
+
+    // 4) Pelanggan klik tombol "Informasi Produk" -> masuk stage "products" (daftar 15 kategori)
     await handler(mockSock, {
       key: { id: 'U3', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
@@ -275,40 +294,36 @@ test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause 
         },
       },
     });
-    assert.equal(sentPayloads.length, 2);
-    assert.match(sentPayloads[1].content.interactive.body, /Informasi Produk — CV\. ASIA PLASTIK/);
+    assert.equal(sentPayloads.length, 3);
+    assert.match(sentPayloads[2].content.interactive.body, /Informasi Produk — CV\. ASIA PLASTIK/);
     assert.equal(
       stateStore.getRecord('6282222222222@s.whatsapp.net', fixedNow)?.menuStage,
       'products'
     );
 
-    // 4) Saat di stage "products", pelanggan ketik "3" (Box Lipat, 2 produk) -> kirim daftar + 2 foto + tombol lanjutan
+    // 5) Saat di stage "products", pelanggan ketik "3" (Box Lipat, 2 produk) -> kirim daftar + 2 foto + tombol lanjutan
     await handler(mockSock, {
       key: { id: 'U4', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
       messageTimestamp: fixedTs,
       message: { conversation: '3' },
     });
-    // 2 sebelumnya + 1 teks daftar + 2 foto produk + 1 tombol lanjutan = 6
-    assert.equal(sentPayloads.length, 6);
-    assert.match(sentPayloads[2].content.text, /Kategori 3: Box Lipat/);
-    assert.ok(Buffer.isBuffer(sentPayloads[3].content.image));
-    assert.match(sentPayloads[3].content.caption, /BOX LIPAT/i);
+    // 3 sebelumnya + 1 teks daftar + 2 foto produk + 1 tombol lanjutan = 7
+    assert.equal(sentPayloads.length, 7);
+    assert.match(sentPayloads[3].content.text, /Kategori 3: Box Lipat/);
     assert.ok(Buffer.isBuffer(sentPayloads[4].content.image));
-    assert.match(sentPayloads[5].content.interactive.body, /Foto produk selesai dikirim/);
+    assert.match(sentPayloads[4].content.caption, /BOX LIPAT/i);
+    assert.ok(Buffer.isBuffer(sentPayloads[5].content.image));
+    assert.match(sentPayloads[6].content.interactive.body, /Foto produk selesai dikirim/);
 
-    // 5) Pelanggan ketik "0" -> kembali ke Menu Utama (stage "main"), lalu ketik "2" -> Lokasi & Jam Buka
+    // 6) Pelanggan ketik "0" -> kembali ke Menu Utama, lalu "2" -> Lokasi & Maps, lalu "3" -> Hubungi CS
     await handler(mockSock, {
       key: { id: 'U5', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
       messageTimestamp: fixedTs,
       message: { conversation: '0' },
     });
-    assert.equal(sentPayloads.length, 7);
-    assert.equal(
-      stateStore.getRecord('6282222222222@s.whatsapp.net', fixedNow)?.menuStage,
-      'main'
-    );
+    assert.equal(sentPayloads.length, 8);
 
     await handler(mockSock, {
       key: { id: 'U6', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
@@ -316,23 +331,22 @@ test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause 
       messageTimestamp: fixedTs,
       message: { conversation: '2' },
     });
-    assert.equal(sentPayloads.length, 8);
-    assert.match(sentPayloads[7].content.interactive.body, /Rungkut Industri III\/27A/);
-    assert.match(sentPayloads[7].content.interactive.body, /maps\.app\.goo\.gl\/TUfEKgp7Mpuw8ntN8/);
-    assert.match(sentPayloads[7].content.interactive.body, /maps\.app\.goo\.gl\/Fmfe9x2CxzNP7FJTA/);
+    assert.equal(sentPayloads.length, 9);
+    assert.match(sentPayloads[8].content.interactive.body, /Rungkut Industri III\/27A/);
+    assert.match(sentPayloads[8].content.interactive.body, /maps\.app\.goo\.gl\/TUfEKgp7Mpuw8ntN8/);
+    assert.match(sentPayloads[8].content.interactive.body, /maps\.app\.goo\.gl\/Fmfe9x2CxzNP7FJTA/);
 
-    // 5b) Pelanggan ketik "3" (Hubungi CS) -> keluar nomor WA CS & Sales resmi dari web
     await handler(mockSock, {
       key: { id: 'U6b', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
       messageTimestamp: fixedTs,
       message: { conversation: '3' },
     });
-    assert.equal(sentPayloads.length, 9);
-    assert.match(sentPayloads[8].content.text, /62 811-322-9988/);
-    assert.match(sentPayloads[8].content.text, /62 851-4200-0027/);
+    assert.equal(sentPayloads.length, 10);
+    assert.match(sentPayloads[9].content.text, /62 811-322-9988/);
+    assert.match(sentPayloads[9].content.text, /62 851-4200-0027/);
 
-    // 6) Admin asli membalas manual -> auto-pause, lalu pelanggan ketik "1" pun bot tetap diam!
+    // 7) Admin asli membalas manual -> auto-pause, pelanggan ketik "1" pun bot diam total
     await handler(mockSock, {
       key: { id: 'A1', remoteJid: '6282222222222@s.whatsapp.net', fromMe: true },
       messageTimestamp: fixedTs,
@@ -344,7 +358,83 @@ test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause 
       messageTimestamp: fixedTs,
       message: { conversation: '1' },
     });
-    assert.equal(sentPayloads.length, 9);
+    assert.equal(sentPayloads.length, 10);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('timer menu batal otomatis jika admin keburu membalas sebelum jeda habis', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-cancel-menu-test-'));
+  const statePath = path.join(tmpDir, 'daily-state.json');
+
+  try {
+    const fixedNow = new Date('2026-12-17T09:00:00+07:00');
+    const fixedTs = Math.floor(fixedNow.getTime() / 1000);
+    const stateStore = new DailyStateStore(statePath, 'Asia/Jakarta');
+    const menuConfig = loadConfig({
+      TIMEZONE: 'Asia/Jakarta',
+      WORK_DAYS: '1,2,3,4,5,6',
+      WORK_START: '08:00',
+      WORK_END: '17:00',
+      MENU_ENABLED: 'true',
+      MENU_DELAY_SECONDS: '120',
+      REPLY_DELAY_MIN_MS: '0',
+      REPLY_DELAY_MAX_MS: '0',
+    });
+
+    const ownIds = new Set(['6281111111111@s.whatsapp.net', '6281111111111']);
+    const sentPayloads = [];
+    const scheduled = [];
+
+    const mockSock = {
+      async sendPresenceUpdate() {},
+      async sendMessage(jid, content) {
+        const id = `BOT-${sentPayloads.length + 1}`;
+        sentPayloads.push({ id, jid, content });
+        return { key: { id } };
+      },
+    };
+
+    const handler = createMessageHandler({
+      config: menuConfig,
+      stateStore,
+      ownIds,
+      log: () => {},
+      nowFn: () => fixedNow,
+      sleepFn: async () => {},
+      setTimeoutFn: (fn, ms) => {
+        const entry = { fn, ms, cleared: false };
+        scheduled.push(entry);
+        return entry;
+      },
+      clearTimeoutFn: (entry) => {
+        if (entry) entry.cleared = true;
+      },
+    });
+
+    // 1) Pelanggan chat -> pesan awal terkirim & timer menu terjadwal
+    await handler(mockSock, {
+      key: { id: 'C1', remoteJid: '6283333333333@s.whatsapp.net', fromMe: false },
+      pushName: 'Budi',
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Halo admin' },
+    });
+    assert.equal(sentPayloads.length, 1);
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0].cleared, false);
+
+    // 2) Admin langsung membalas sebelum 120 detik habis -> timer dibatalkan!
+    await handler(mockSock, {
+      key: { id: 'ADM1', remoteJid: '6283333333333@s.whatsapp.net', fromMe: true },
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Halo pak Budi, ada yang bisa dibantu?' },
+    });
+    assert.equal(scheduled[0].cleared, true);
+
+    // 3) Kalaupun callback timer tetap dipanggil -> menu tetap TIDAK dikirim
+    await scheduled[0].fn();
+    assert.equal(sentPayloads.length, 1);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

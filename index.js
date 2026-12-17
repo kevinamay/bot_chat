@@ -13,7 +13,9 @@ console.log('======================================================');
 console.log(`Waktu sekarang : ${zoned.dateKey} ${zoned.formattedTime} (${config.timezone})`);
 console.log(`Jam kerja      : Senin-Sabtu, ${config.workStart} - ${config.workEnd}`);
 console.log(`Status saat ini: ${currentMode.mode}`);
-console.log(`Aturan         : 1x per hari (reset 00:00) + Auto-pause saat admin balas`);
+console.log(
+  `Aturan         : Pesan awal dulu -> Menu interaktif otomatis setelah ${config.menuDelaySeconds} detik jika admin belum balas`
+);
 console.log('======================================================\n');
 
 const sendSelfTestOnConnect = process.argv.includes('--self-test');
