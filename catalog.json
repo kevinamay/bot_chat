@@ -1,0 +1,920 @@
+{
+  "baseUrl": "https://redesign-development-website-perusa.vercel.app",
+  "categories": [
+    {
+      "number": 1,
+      "id": "pallet-industri",
+      "name": "Pallet Industri",
+      "products": [
+        {
+          "title": "PALLET P SERIES",
+          "dimensi": "1200 x 1165 x 140 MM",
+          "berat": "12 KG",
+          "bebanStatis": "3.000 KG",
+          "kapasitas": "",
+          "deskripsi": "Palet plastik dari Asia Plastik dirancang khusus untuk memenuhi kebutuhan industri dan logistik modern. Dibuat dari material berkualitas tinggi, Palet Plastik ini menawarkan ketahanan luar biasa terhadap beban berat, benturan, serta kondisi lingkungan ekstrem. Tidak seperti palet kayu, Palet Plastik bebas dari serpihan, tidak menyerap air, dan lebih tahan terhadap serangan hama.",
+          "imagePath": "/products2/1. Palet Industri/palet-plastik.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/1.%20Palet%20Industri/palet-plastik.jpg"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "id": "keranjang-industri",
+      "name": "Keranjang Industri",
+      "products": [
+        {
+          "title": "KERANJANG INDUSTRI KECIL",
+          "dimensi": "620 X 430 X 150 MM",
+          "berat": "1,5 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Keranjang Industri T-15 dirancang khusus untuk kebutuhan industri yang menuntut ketahanan dan keamanan dalam penyimpanan maupun distribusi. Terbuat dari material plastik berkualitas tinggi yang kuat, tahan lama, dan bersertifikasi food grade, keranjang ini ideal digunakan di industri makanan, manufaktur, pertanian, hingga logistik.",
+          "imagePath": "/products2/2. Keranjang Industri/keranjang-industri-plastik-t15-kecil.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/2.%20Keranjang%20Industri/keranjang-industri-plastik-t15-kecil.jpg"
+        },
+        {
+          "title": "KERANJANG INDUSTRI T-25",
+          "dimensi": "620 X 430 X 250 MM",
+          "berat": "1,82 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Keranjang Plastik Industri T-25 dari Asia Plastik adalah solusi ideal untuk kebutuhan penyimpanan dan distribusi dalam berbagai sektor industri. Terbuat dari bahan plastik berkualitas tinggi, keranjang ini kokoh, tahan lama, dan mampu menahan beban berat. Didesain dengan ventilasi optimal untuk menjaga sirkulasi udara, T-25 sangat cocok digunakan di pabrik, gudang, maupun pasar tradisional. Ukurannya yang efisien memudahkan penumpukan dan pengangkutan, menjadikannya pilihan praktis dan ekonomis bagi bisnis Anda.",
+          "imagePath": "/products2/2. Keranjang Industri/keranjang-plastik-t25.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/2.%20Keranjang%20Industri/keranjang-plastik-t25.jpg"
+        },
+        {
+          "title": "KERANJANG INDUSTRI BESAR",
+          "dimensi": "620 X 430 X 320 MM",
+          "berat": "2,25 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Keranjang Plastik Industri Besar (Tinggi 32 cm) dari Asia Plastik dirancang untuk memenuhi kebutuhan penyimpanan dan distribusi dalam skala besar. Terbuat dari material plastik berkualitas tinggi yang kuat dan tahan lama, keranjang ini ideal untuk penggunaan di lingkungan industri, pertanian, maupun logistik. Dengan tinggi 32 cm, kapasitasnya besar namun tetap mudah ditata dan ditumpuk, menjadikannya solusi efisien untuk pengelolaan barang dalam jumlah banyak.",
+          "imagePath": "/products2/2. Keranjang Industri/keranjang-industri-plastik-besar.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/2.%20Keranjang%20Industri/keranjang-industri-plastik-besar.jpg"
+        },
+        {
+          "title": "KERANJANG TERTUTUP",
+          "dimensi": "430 X 620 X 320 MM",
+          "berat": "2,5 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Keranjang Plastik Industri Besar Tertutup dari Asia Plastik merupakan pilihan tepat untuk kebutuhan penyimpanan yang aman dan terlindungi. Dengan desain sisi-sisi tertutup, keranjang ini menjaga isi tetap terlindungi dari debu dan kotoran, cocok untuk menyimpan barang kecil maupun bahan sensitif. Terbuat dari plastik berkualitas tinggi yang kokoh dan tahan lama, keranjang ini ideal digunakan di industri manufaktur, pergudangan, hingga distribusi logistik. Desain ergonomisnya juga memudahkan penataan dan pengangkutan.",
+          "imagePath": "/products2/2. Keranjang Industri/keranjang-industri-tertutup.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/2.%20Keranjang%20Industri/keranjang-industri-tertutup.jpg"
+        },
+        {
+          "title": "KERANJANG INDUSTRI T-38",
+          "dimensi": "620 X 430 X 380 MM",
+          "berat": "2,3 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Keranjang Industri Plastik T-38 adalah varian terbesar dari lini keranjang industri Asia Plastik, dirancang khusus untuk memenuhi kebutuhan penyimpanan dan distribusi dalam volume besar. Terbuat dari bahan plastik berkualitas tinggi yang kuat dan tahan lama, T-38 ideal digunakan di sektor industri, pergudangan, dan logistik. Kapasitas ekstra besar dan konstruksi yang kokoh menjadikannya solusi efisien untuk mengangkut barang berat maupun dalam jumlah banyak, dengan tetap mengutamakan kemudahan dalam penataan dan pemindahan.",
+          "imagePath": "/products2/2. Keranjang Industri/keranjang-industri-plastik-T38.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/2.%20Keranjang%20Industri/keranjang-industri-plastik-T38.jpg"
+        },
+        {
+          "title": "DAYS OLD CHICKEN BOX",
+          "dimensi": "668 X 495 X 145 MM",
+          "berat": "2,07 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Days Old Chicken Box dari Asia Plastik adalah keranjang khusus yang dirancang untuk transportasi ayam (DOC) dengan aman dan nyaman. Terbuat dari bahan plastik yang kuat, higienis, dan mudah dibersihkan, keranjang ini memiliki ventilasi optimal untuk menjaga sirkulasi udara dan kesehatan ayam selama pengiriman. Desainnya yang ergonomis dan kokoh menjadikannya pilihan ideal bagi peternak dan distributor unggas profesional.",
+          "imagePath": "/products2/2. Keranjang Industri/days-old-chicken-box-keranjang-ayam.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/2.%20Keranjang%20Industri/days-old-chicken-box-keranjang-ayam.jpg"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "id": "box-lipat",
+      "name": "Box Lipat",
+      "products": [
+        {
+          "title": "BOX LIPAT",
+          "dimensi": "400 X 600 X 320 MM",
+          "berat": "2,6 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Box Lipat Plastik dari Asia Plastik adalah solusi penyimpanan inovatif yang mengutamakan efisiensi dan kepraktisan. Dirancang dengan sistem lipat yang mudah digunakan, keranjang ini dapat dilipat saat tidak digunakan untuk menghemat ruang penyimpanan. Terbuat dari bahan plastik berkualitas tinggi yang kokoh dan tahan lama, box ini cocok untuk kebutuhan industri, logistik, maupun penggunaan sehari-hari. Desain modern dan fungsional menjadikannya pilihan tepat untuk penyimpanan cerdas di era praktis dan dinamis.",
+          "imagePath": "/products2/3. Box Lipat/box-lipat.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/3.%20Box%20Lipat/box-lipat.jpg"
+        },
+        {
+          "title": "BOX LIPAT LUBANG",
+          "dimensi": "400 X 600 X 320 MM",
+          "berat": "2,6 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Box Lipat Plastik Berlubang Samping dari Asia Plastik adalah keranjang serbaguna dengan desain inovatif yang dapat dilipat untuk menghemat ruang penyimpanan. Dilengkapi lubang di sisi kanan dan kiri untuk sirkulasi udara serta kemudahan saat diangkat, box ini ideal untuk kebutuhan distribusi, penyimpanan, maupun display produk. Terbuat dari plastik berkualitas tinggi yang kokoh dan tahan lama, produk ini menawarkan solusi praktis dan modern untuk berbagai keperluan industri maupun sehari-hari.",
+          "imagePath": "/products2/3. Box Lipat/box-lipat-lubang.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/3.%20Box%20Lipat/box-lipat-lubang.jpg"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "id": "blok-lalu-lintas",
+      "name": "Blok Lalu Lintas dan Kerucut Lalu Lintas",
+      "products": [
+        {
+          "title": "KERUCUT LALU LINTAS 50 CM",
+          "dimensi": "300 X 300 X 500 MM",
+          "berat": "1,8 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Kerucut Lalu Lintas 50 cm (Traffic Cone 50 cm) dari Asia Plastik dirancang khusus untuk manajemen lalu lintas jalan, pembatas zonasi area proyek, serta pengamanan area parkir. Dibuat dari material komposit plastik dan karet berkualitas tinggi yang fleksibel, tahan benturan, serta tidak mudah pecah saat tertabrak kendaraan. Dilengkapi dengan dua lapis stiker reflektif prismatik berdaya pantul tinggi untuk visibilitas maksimal di malam hari dan kondisi cuaca ekstrem. Alas dasar persegi yang stabil memberikan daya tahan terhadap hembusan angin jalan raya.",
+          "imagePath": "/products2/4. Traffic Block dan cone/traffic-cone-lalu-lintas-50-50.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/4.%20Traffic%20Block%20dan%20cone/traffic-cone-lalu-lintas-50-50.jpg"
+        },
+        {
+          "title": "ROAD BARRIER / TRAFFIC BLOCK",
+          "dimensi": "1180 X 495 X 780 MM",
+          "berat": "16 - 17 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Traffic Block / Road Barrier Plastik dari Asia Plastik adalah pembatas jalan portabel berstandar industri yang dirancang untuk rekayasa lalu lintas, pembatas jalur jalan raya, serta pengamanan zona konstruksi. Diproduksi dari bahan HDPE (High Density Polyethylene) murni yang tahan cuaca tropis, radiasi UV, dan benturan keras kendaraan. Dilengkapi lubang pengisian (inlet) untuk air atau pasir guna memberikan bobot serta stabilitas kokoh saat dipasang di lapangan, pengait interkoneksi antar-blok, dan stiker reflektif panah pengarah chevron untuk visibilitas optimal.",
+          "imagePath": "/products2/4. Traffic Block dan cone/traffic-block-traffic-box.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/4.%20Traffic%20Block%20dan%20cone/traffic-block-traffic-box.jpg"
+        },
+        {
+          "title": "KERUCUT LALU LINTAS STANDAR (RING TOP)",
+          "dimensi": "500 X 500 X 750 MM",
+          "berat": "3,0 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Kerucut Lalu Lintas Standar Ring Top dari Asia Plastik merupakan traffic cone spesifikasi berat (heavy duty) dengan alas lebar 500 x 500 mm untuk stabilitas maksimal di area jalan bertrafik tinggi dan berangin kencang. Terbuat dari material karet (rubber) sintetis berkualitas yang lentur, tahan tekanan, dan anti penyok saat terlindas. Dilengkapi lubang cincin (ring top) pada bagian ujung atas yang memudahkan pemasangan rantai pembatas, tali barikade, atau lampu peringatan (warning light), serta dua garis pita reflektif sarang lebah untuk visibilitas optimal.",
+          "imagePath": "/products2/4. Traffic Block dan cone/traffic-cone-lalu-lintas.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/4.%20Traffic%20Block%20dan%20cone/traffic-cone-lalu-lintas.jpg"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "id": "botol-pupuk-pet",
+      "name": "Botol Pupuk PET",
+      "products": [
+        {
+          "title": "BOTOL PUPUK PET 100 CC",
+          "dimensi": "DIAMETER 47,2 MM - TINGGI 96 MM",
+          "berat": "23 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol kecil berbahan PET berkualitas untuk pupuk cair atau nutrisi tanaman dalam skala kecil. Desainnya yang ringkas sangat ideal untuk produk sampel atau kemasan ritel, dengan material yang memastikan keamanan dan keawetan cairan di dalamnya.",
+          "imagePath": "/products2/5. Botol Pupuk PET/botol-pupuk-100cc.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/5.%20Botol%20Pupuk%20PET/botol-pupuk-100cc.jpg"
+        },
+        {
+          "title": "BOTOL PUPUK PET 250 CC",
+          "dimensi": "DIAMETER 65,5 MM - TINGGI 133 MM",
+          "berat": "30 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Dirancang untuk kebutuhan pertanian dalam kemasan sedang, botol ini ideal untuk produk pupuk cair. Material PET memberikan tingkat kejernihan dan ketahanan yang baik terhadap bahan kimia pertanian, menjaga kualitas produk Anda hingga ke tangan konsumen.",
+          "imagePath": "/products2/5. Botol Pupuk PET/botol-pupuk-250cc.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/5.%20Botol%20Pupuk%20PET/botol-pupuk-250cc.jpg"
+        },
+        {
+          "title": "BOTOL PUPUK PET 250 CC WITH LINING",
+          "dimensi": "DIAMETER 65,5 MM - TINGGI 133 MM",
+          "berat": "30 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Alternatif bentuk botol 250 cc dengan desain bergaris (lining) untuk memberikan cengkeraman yang lebih baik dan tampilan estetika yang berbeda. Botol ini mempertahankan standar kualitas PET yang kuat dan aman untuk berbagai formulasi pupuk cair.",
+          "imagePath": "/products2/5. Botol Pupuk PET/botol-pupuk-250cc-garis.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/5.%20Botol%20Pupuk%20PET/botol-pupuk-250cc-garis.jpg"
+        },
+        {
+          "title": "BOTOL PUPUK PET 500 CC NATURAL",
+          "dimensi": "DIAMETER 76 MM - TINGGI 167 MM",
+          "berat": "55 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol pupuk setengah liter berbahan PET kokoh, cocok untuk pupuk cair dan produk pertanian. Warna naturalnya memudahkan pengguna untuk melihat sisa volume cairan, sementara ketebalannya menjamin keamanan selama proses distribusi.",
+          "imagePath": "/products2/5. Botol Pupuk PET/botol-pupuk-500cc-transparan.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/5.%20Botol%20Pupuk%20PET/botol-pupuk-500cc-transparan.jpg"
+        },
+        {
+          "title": "BOTOL PUPUK PET 1 LITER NATURAL",
+          "dimensi": "DIAMETER 95 MM - TINGGI 216 MM",
+          "berat": "55 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Ukuran besar untuk kebutuhan distribusi pupuk cair dalam volume lebih banyak. Botol ini ringan namun sangat kuat, dirancang khusus untuk menahan tekanan dan benturan, menjadikannya kemasan andalan untuk produk pertanian komersial.",
+          "imagePath": "/products2/5. Botol Pupuk PET/botol-pupuk-1-liter-transparan.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/5.%20Botol%20Pupuk%20PET/botol-pupuk-1-liter-transparan.jpg"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "id": "kosmetik",
+      "name": "Kosmetik",
+      "products": [
+        {
+          "title": "BOTOL PET 100 CC WITH PUMP",
+          "dimensi": "DIAMETER 47,60 MM - TINGGI 104 MM",
+          "berat": "28 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol Kosmetik PET 100 CC dari Asia Plastik dilengkapi dengan foam pump yang praktis dan higienis, ideal untuk produk perawatan wajah seperti facial wash atau sabun cair. Terbuat dari bahan PET berkualitas, botol ini ringan, kuat, dan tampil elegan dengan desain modern, cocok untuk brand kosmetik yang mengutamakan tampilan profesional dan kemudahan penggunaan.",
+          "imagePath": "/products2/6. Botol Kosmetik/botol-kosmetik-pet-100cc.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/6.%20Botol%20Kosmetik/botol-kosmetik-pet-100cc.jpg"
+        },
+        {
+          "title": "BOTOL PET GOLD 300 CC WITH PUMP",
+          "dimensi": "DIAMETER 60 MM - TINGGI 138 MM",
+          "berat": "30 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET 300 CC dengan tutup pump dari Asia Plastik cocok untuk berbagai produk cair, termasuk kosmetik seperti lotion, serum tubuh, atau toner. Terbuat dari bahan PET yang bening, ringan, dan tahan lama, botol ini tampil elegan dan profesional. Dilengkapi dengan pump yang praktis dan higienis, sangat ideal untuk kemasan produk skincare dan personal care.",
+          "imagePath": "/products2/6. Botol Kosmetik/botol-kosmetik-300cc-pump-pet.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/6.%20Botol%20Kosmetik/botol-kosmetik-300cc-pump-pet.jpg"
+        },
+        {
+          "title": "BOTOL PET 500 ML WITH PUMP",
+          "dimensi": "DIAMETER 76 MM - TINGGI 167 MM",
+          "berat": "55 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET 500 ml transparan dengan tutup pump dari Asia Plastik ideal untuk produk cair berukuran besar seperti sabun mandi, sampo, hand sanitizer, atau skincare tubuh. Terbuat dari bahan PET yang kuat dan jernih, botol ini menampilkan isi produk dengan menarik sekaligus menjaga kualitasnya. Dilengkapi pump yang praktis dan higienis, cocok untuk kebutuhan industri kosmetik, perawatan pribadi, maupun rumah tangga.",
+          "imagePath": "/products2/6. Botol Kosmetik/botol-pet-500ml-pump.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/6.%20Botol%20Kosmetik/botol-pet-500ml-pump.jpg"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "id": "botol-minyak-goreng",
+      "name": "Botol Minyak Goreng",
+      "products": [
+        {
+          "title": "BOTOL MINYAK GORENG PET 2 LITER ULIR",
+          "dimensi": "320 X 102 X 102 MM",
+          "berat": "38 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET Minyak Goreng 2 Liter kemasan volume tinggi untuk pasar grosir dan distribusi luas. Struktur kokoh, tahan tekanan, dan hemat ruang penyimpanan.",
+          "imagePath": "/products2/7. Botol PET Minyak Goreng/botol-pet-minyak-goreng-2liter-ulir.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/7.%20Botol%20PET%20Minyak%20Goreng/botol-pet-minyak-goreng-2liter-ulir.jpg"
+        },
+        {
+          "title": "BOTOL MINYAK GORENG PET 1,5 LITER",
+          "dimensi": "255 X 98 X 82 MM",
+          "berat": "32 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET Minyak Goreng 1,5 Liter kapasitas lebih besar untuk meningkatkan efisiensi distribusi. Cocok untuk pengisian otomatis dan penggunaan skala industri.",
+          "imagePath": "/products2/7. Botol PET Minyak Goreng/botol-pet-minyak-goreng-1,5liter.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/7.%20Botol%20PET%20Minyak%20Goreng/botol-pet-minyak-goreng-1,5liter.jpg"
+        },
+        {
+          "title": "BOTOL MINYAK GORENG PET 1 LITER A",
+          "dimensi": "261,5 X 72,2 X 72,2 MM",
+          "berat": "28 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET Minyak Goreng 1 Liter standar industri untuk distribusi minyak goreng. Tersedia dalam desain ergonomis dan siap memenuhi kebutuhan produksi massal.",
+          "imagePath": "/products2/7. Botol PET Minyak Goreng/botol-pet-minyak-goreng-1literA.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/7.%20Botol%20PET%20Minyak%20Goreng/botol-pet-minyak-goreng-1literA.jpg"
+        },
+        {
+          "title": "BOTOL MINYAK GORENG PET 900 ML",
+          "dimensi": "257 X 70 X 70 MM",
+          "berat": "28 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET Minyak Goreng 900 ml hampir setara 1 liter, ideal untuk efisiensi logistik dan distribusi retail. Kuat, aman, dan memiliki tampilan yang profesional di rak penjualan.",
+          "imagePath": "/products2/7. Botol PET Minyak Goreng/botol-pet-minyak-goreng-900ml.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/7.%20Botol%20PET%20Minyak%20Goreng/botol-pet-minyak-goreng-900ml.jpg"
+        },
+        {
+          "title": "BOTOL MINYAK GORENG PET 800 ML",
+          "dimensi": "255 X 66 X 66 MM",
+          "berat": "28 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET Minyak Goreng 800 ml cocok untuk kebutuhan pengemasan skala menengah. Stabil secara struktur dan kompatibel dengan berbagai jenis tutup dan mesin filling.",
+          "imagePath": "/products2/7. Botol PET Minyak Goreng/botol-pet-minyak-goreng-800ml.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/7.%20Botol%20PET%20Minyak%20Goreng/botol-pet-minyak-goreng-800ml.jpg"
+        },
+        {
+          "title": "BOTOL MINYAK GORENG PET 620 ML",
+          "dimensi": "250 X 65 X 65 MM",
+          "berat": "28 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET Minyak Goreng 620 ml, ukuran menengah yang ideal untuk pasar retail modern. Desain ergonomis dan material PET berkualitas tinggi menjamin keamanan produk selama pengiriman.",
+          "imagePath": "/products2/7. Botol PET Minyak Goreng/botol-pet-minyak-goreng-620ml.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/7.%20Botol%20PET%20Minyak%20Goreng/botol-pet-minyak-goreng-620ml.jpg"
+        },
+        {
+          "title": "BOTOL MINYAK GORENG PET 250 ML",
+          "dimensi": "152 X 47 X 47 MM",
+          "berat": "11,5 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET Minyak Goreng 250 ml solusi efisien untuk sampel produk atau kemasan retail kecil. Ringan, kuat, dan mudah didistribusikan dalam jumlah besar.",
+          "imagePath": "/products2/7. Botol PET Minyak Goreng/botol-pet-minyak-goreng-250ml.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/7.%20Botol%20PET%20Minyak%20Goreng/botol-pet-minyak-goreng-250ml.jpg"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "id": "beragam-kemasan-pet",
+      "name": "Beragam Kemasan PET",
+      "products": [
+        {
+          "title": "GALON PET 19 LITER",
+          "dimensi": "DIAMETER 270 MM - TINGGI 490 MM",
+          "berat": "650 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Galon PET 19 Liter (5 Gallon) standar industri air minum dalam kemasan (AMDK) dan depot air minum isi ulang. Diproduksi dari material Virgin PET murni berstandar Food Grade, bebas BPA, dengan kejernihan kristal tinggi serta dinding ribbed kokoh yang tahan benturan dan tahan tumpuk untuk distribusi logistik skala besar.",
+          "imagePath": "/products2/8. PET/galon-pet-19-liter.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/8.%20PET/galon-pet-19-liter.jpg"
+        },
+        {
+          "title": "GALON PET 15 LITER WITH HANDLE",
+          "dimensi": "DIAMETER 250 MM - TINGGI 410 MM",
+          "berat": "450 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Galon PET 15 Liter dengan tutup pegangan (handle) ergonomis yang memudahkan pengangkatan dan mobilitas distribusi. Sangat ideal untuk kebutuhan air minum keluarga, perkantoran, maupun depot isi ulang modern dengan bahan PET food grade higienis dan tidak berbau.",
+          "imagePath": "/products2/8. PET/galon-pet-15-liter-ulir.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/8.%20PET/galon-pet-15-liter-ulir.jpg"
+        },
+        {
+          "title": "GALON PET KOTAK 5 LITER WITH HANDLE",
+          "dimensi": "160 X 160 X 330 MM",
+          "berat": "140 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Galon PET 5 Liter desain kotak hemat ruang (space-saving) dengan pegangan jinjing kokoh dan tutup ulir anti-bocor. Cocok untuk kemasan air minum higienis, minyak kelapa, sabun isi ulang, maupun produk cairan industri retail.",
+          "imagePath": "/products2/8. PET/botol-square-5-liter-pet.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/8.%20PET/botol-square-5-liter-pet.jpg"
+        },
+        {
+          "title": "BOTOL PET MINUMAN BULAT 350 ML / 500 ML",
+          "dimensi": "DIAMETER 65 MM - TINGGI 180 MM",
+          "berat": "28 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol kemasan minuman PET silinder bulat dengan tutup ulir segel tamper-evident hitam. Didesain dengan kejernihan premium untuk memperlihatkan warna alami produk minuman segar seperti jus buah, kopi susu cold brew, teh tarik, susu kedelai, dan minuman kekinian.",
+          "imagePath": "/products2/8. PET/botol-pet-500-ml-minuman.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/8.%20PET/botol-pet-500-ml-minuman.jpg"
+        },
+        {
+          "title": "BOTOL PET SABUN CAIR 450 ML (PUSH PULL CAP)",
+          "dimensi": "75 X 50 X 195 MM",
+          "berat": "32 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET ergonomis dengan grip samping anti-slip dan tutup push-pull praktis yang presisi dalam mengatur aliran cairan. Sangat sesuai untuk kemasan produk pembersih rumah tangga, sabun cuci piring, sabun tangan cair, deterjen, dan pembersih higienis.",
+          "imagePath": "/products2/8. PET/botol-pet-dishwash.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/8.%20PET/botol-pet-dishwash.jpg"
+        },
+        {
+          "title": "BOTOL PET AIR ZAM-ZAM 250 ML",
+          "dimensi": "DIAMETER 55 MM - TINGGI 135 MM",
+          "berat": "22 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol PET 250 ml model ringkas dengan tutup ulir bersegel rapat dan leher kuat. Pilihan utama untuk kemasan air zam-zam oleh-oleh haji dan umroh, madu cair, jamu herbal, minyak habbatussauda, dan sirup konsentrat berkualitas.",
+          "imagePath": "/products2/8. PET/botol-pet-zam-zam-50-ml.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/8.%20PET/botol-pet-zam-zam-50-ml.jpg"
+        },
+        {
+          "title": "TOPLES PET BUMBU 200 ML DENGAN FLIP-TOP SHAKER",
+          "dimensi": "DIAMETER 50 MM - TINGGI 115 MM",
+          "berat": "24 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Toples silinder berbahan PET food grade jernih dilengkapi tutup shaker dwifungsi (lubang tabur bumbu halus dan bukaan tuang takar). Sangat cocok untuk mengemas garam dapur, lada bubuk, bumbu tabur instan, penyedap rasa, dan rempah-rempah kuliner.",
+          "imagePath": "/products2/8. PET/botol-pet-bumbu-toples-lada.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/8.%20PET/botol-pet-bumbu-toples-lada.jpg"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "id": "jerigen-hdpe",
+      "name": "Jerigen HDPE",
+      "products": [
+        {
+          "title": "JERIGEN 27 LITER",
+          "dimensi": "291 X 232 X 497 MM",
+          "berat": "1200 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen 27 liter merupakan pilihan terbaik untuk kebutuhan penyimpanan cairan dalam jumlah besar. Terbuat dari plastik berkualitas tinggi yang tebal dan kuat, jerigen ini dirancang untuk menampung cairan industri, bahan kimia, maupun kebutuhan distribusi air dan minyak dalam skala besar. Dengan kapasitas maksimal, jerigen ini cocok digunakan oleh industri, pabrik, maupun usaha distribusi.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-27-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-27-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 22 LITER",
+          "dimensi": "290 X 232 X 419,5 MM",
+          "berat": "1200 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Ukuran 22 liter memberikan keseimbangan antara daya tampung besar dan kemudahan mobilitas. Jerigen ini praktis digunakan untuk usaha menengah, seperti penyimpanan air minum isi ulang, cairan pembersih, maupun kebutuhan pertanian. Bahan plastiknya tahan lama dan tidak mudah bocor, sehingga aman digunakan berulang kali.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-22-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-22-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 20 LITER",
+          "dimensi": "288 X 225 X 398,5 MM",
+          "berat": "870 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen 20 liter adalah ukuran paling populer yang serbaguna untuk berbagai kebutuhan. Cocok untuk usaha depot air, industri makanan dan minuman, hingga penyimpanan cairan rumah tangga. Dengan desain ergonomis, jerigen ini mudah dibawa dan dipindahkan, meski berisi penuh.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-20-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-20-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 20 LITER MGE",
+          "dimensi": "260 X 230 X 400 MM",
+          "berat": "1000 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Varian MGE hadir dengan desain dan kekuatan ekstra untuk kebutuhan khusus. Jerigen ini dirancang lebih kokoh, sehingga sangat cocok digunakan dalam industri minyak goreng atau cairan yang membutuhkan keamanan lebih. Kapasitas besar dengan perlindungan ekstra membuatnya menjadi pilihan tepat untuk sektor profesional.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-20-liter-MGE-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-20-liter-MGE-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 18 LITER",
+          "dimensi": "135 X 85 X 232 MM",
+          "berat": "860 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen 18 liter adalah solusi praktis untuk kebutuhan penyimpanan cairan dalam kapasitas cukup besar, tetapi tetap hemat ruang. Cocok untuk usaha rumah tangga, pertanian, maupun keperluan sehari-hari. Dengan bahan plastik tebal, jerigen ini awet digunakan dalam jangka panjang.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-18-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-18-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 5 LITER LEBAR",
+          "dimensi": "240 X 100 X 273 MM",
+          "berat": "340 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen 5 liter lebar memiliki bentuk khusus yang lebih stabil dan mudah ditata. Kapasitas sedang membuatnya ideal untuk penyimpanan air, minyak, atau cairan pembersih dalam skala rumah tangga maupun usaha kecil. Desain lebar juga memudahkan penempatan dan penyimpanan.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-5-liter-lebar-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-5-liter-lebar-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 5 LITER",
+          "dimensi": "181 X 126 X 327 MM",
+          "berat": "180 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen serbaguna dengan ukuran sedang ini menjadi pilihan favorit untuk pemakaian sehari-hari. Ringan, mudah dibawa, dan praktis digunakan untuk kebutuhan rumah tangga maupun usaha kecil, seperti kuliner, pertanian, atau perbengkelan.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-5-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-5-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 4,5 LITER",
+          "dimensi": "180 X 120 X 320 MM",
+          "berat": "180 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Dengan kapasitas hampir sama dengan jerigen 5 liter, jerigen 4,5 liter hadir dengan desain ringkas yang membuatnya lebih mudah disimpan. Cocok untuk cairan rumah tangga, kebutuhan traveling, maupun untuk usaha yang memerlukan kemasan sedang.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-4,5-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-4,5-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 4 LITER",
+          "dimensi": "193 X 123 X 291 MM",
+          "berat": "170 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen 4 liter dirancang dengan kapasitas pas untuk kebutuhan industri dan rumah tangga, seperti menyimpan air, minyak, maupun cairan pembersih. Ukurannya yang tidak terlalu besar membuatnya mudah dibawa dan digunakan siapa saja.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-4-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-4-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 2 LITER",
+          "dimensi": "135 X 85 X 232 MM",
+          "berat": "99,6 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen ukuran 2 liter adalah pilihan praktis untuk penyimpanan cairan dalam jumlah kecil hingga sedang. Mudah dibawa bepergian, cocok untuk pemakaian pribadi, usaha kecil, atau kebutuhan harian.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-2-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-2-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 1,8 LITER",
+          "dimensi": "142 X 86 X 236 MM",
+          "berat": "90 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Dengan kapasitas yang sedikit lebih kecil dari 2 liter, jerigen ini sangat praktis untuk penggunaan ringan. Cocok digunakan untuk cairan konsumsi maupun non-konsumsi, baik di rumah maupun untuk usaha sampel produk.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-1,8-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-1,8-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 1 LITER TINGGI",
+          "dimensi": "89 X 64 X 225 MM",
+          "berat": "72 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Desain ramping dan tinggi membuat jerigen ini lebih mudah disimpan dalam rak atau ruang terbatas. Cocok untuk cairan kemasan seperti minyak, gula cair, pembersih, atau cairan konsumsi dalam jumlah kecil.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-1-liter-tinggi-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-1-liter-tinggi-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 1 LITER LEBAR",
+          "dimensi": "128 X 71 X 178 MM",
+          "berat": "65 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Berbeda dengan versi tinggi, jerigen 1 liter lebar memiliki bentuk lebih pendek dan stabil. Ideal untuk penggunaan sehari-hari, dengan kemudahan menuang cairan tanpa khawatir tumpah.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-1-liter-lebar-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-1-liter-lebar-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 500 ML",
+          "dimensi": "90 X 64,5 X 129,6 MM",
+          "berat": "40 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen 500 ml adalah ukuran paling kecil dan sangat praktis untuk kebutuhan pribadi maupun produk sampel. Cocok digunakan untuk cairan rumah tangga, kosmetik cair, atau produk kemasan usaha kecil. Ringkas, ringan, dan mudah dibawa ke mana saja.",
+          "imagePath": "/products2/9. Jerigen HDPE/jerigen-500-ml-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/9.%20Jerigen%20HDPE/jerigen-500-ml-hdpe.jpg"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "id": "jerigen-chemical-hdpe",
+      "name": "Jerigen Chemical HDPE",
+      "products": [
+        {
+          "title": "JERIGEN 32,5 LITER CHEMICAL BIRU",
+          "dimensi": "345 X 272 X 443 MM",
+          "berat": "1500 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen 32,5 liter didesain khusus untuk kebutuhan industri dengan kapasitas besar. Terbuat dari plastik HDPE berkualitas tinggi yang tahan terhadap bahan kimia agresif, jerigen ini ideal digunakan untuk penyimpanan maupun distribusi cairan kimia, bahan baku industri, atau cairan berbahaya. Dengan konstruksi tebal dan tutup yang rapat, produk ini menjamin keamanan isi dari kebocoran maupun kontaminasi.",
+          "imagePath": "/products2/10. Jerigen Chemical HDPE/jerigen-32,5-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/10.%20Jerigen%20Chemical%20HDPE/jerigen-32,5-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 30 KG CHEMICAL BIRU",
+          "dimensi": "298 X 290 X 516 MM",
+          "berat": "1400 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen 30 kg Chemical Blue merupakan pilihan utama untuk industri yang memerlukan wadah tangguh dalam menyimpan cairan kimia. Warna biru berfungsi sebagai identifikasi khusus untuk produk chemical dan membantu melindungi isi dari paparan cahaya. Dengan material yang kuat dan tahan lama, jerigen ini memastikan keamanan dalam transportasi maupun penyimpanan jangka panjang.",
+          "imagePath": "/products2/10. Jerigen Chemical HDPE/jerigen-30kg-liter-hdpe.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/10.%20Jerigen%20Chemical%20HDPE/jerigen-30kg-liter-hdpe.jpg"
+        },
+        {
+          "title": "JERIGEN 25 KG CHEMICAL BIRU",
+          "dimensi": "295 X 290 X 455 MM",
+          "berat": "1200 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Dengan kapasitas 25 kg, jerigen Chemical Blue ini praktis digunakan untuk kebutuhan distribusi dan penyimpanan bahan kimia dalam skala menengah. Terbuat dari plastik berkualitas tinggi, jerigen ini tahan terhadap berbagai jenis zat kimia, serta dilengkapi tutup rapat untuk mencegah kebocoran. Cocok untuk industri kimia, farmasi, hingga pertanian.",
+          "imagePath": "/products2/10. Jerigen Chemical HDPE/jerigen-25kg-hdpe-chemical.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/10.%20Jerigen%20Chemical%20HDPE/jerigen-25kg-hdpe-chemical.jpg"
+        },
+        {
+          "title": "JERIGEN 20 KG CHEMICAL",
+          "dimensi": "287 X 287 X 381 MM",
+          "berat": "900 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen 20 kg Chemical dirancang sebagai solusi wadah serbaguna untuk cairan kimia dengan kapasitas sedang. Desain ergonomis memudahkan pengangkutan, sementara material HDPE yang digunakan memberikan ketahanan optimal terhadap reaksi kimia. Aman digunakan untuk penyimpanan cairan pembersih, bahan industri, maupun produk berbasis kimia lainnya.",
+          "imagePath": "/products2/10. Jerigen Chemical HDPE/jerigen-20kg-hdpe-chemical.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/10.%20Jerigen%20Chemical%20HDPE/jerigen-20kg-hdpe-chemical.jpg"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "id": "jerigen-oli",
+      "name": "Jerigen Oli",
+      "products": [
+        {
+          "title": "JERIGEN OLI 5 LITER",
+          "dimensi": "209 X 101 X 324,5 MM",
+          "berat": "360 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen oli 5 liter dirancang khusus untuk kebutuhan industri pelumas maupun otomotif. Terbuat dari plastik berkualitas tinggi yang tahan terhadap cairan berminyak dan tidak mudah rusak, jerigen ini dilengkapi desain ergonomis dengan pegangan kokoh untuk memudahkan pemindahan. Kapasitas 5 liter sangat ideal untuk kemasan oli kendaraan pribadi hingga usaha bengkel.",
+          "imagePath": "/products2/11. Jerigen Oli HDPE/jerigen-oli-5-liter.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/11.%20Jerigen%20Oli%20HDPE/jerigen-oli-5-liter.jpg"
+        },
+        {
+          "title": "JERIGEN OLI 4,5 LITER",
+          "dimensi": "207,3 X 101,4 X 305,4 MM",
+          "berat": "240 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Dengan kapasitas 4,5 liter, jerigen oli ini menawarkan ukuran yang lebih ringkas namun tetap cukup untuk kebutuhan distribusi dan penjualan oli. Bentuknya dirancang praktis dengan mulut jerigen yang pas untuk tuangan, sehingga memudahkan saat digunakan oleh konsumen maupun teknisi bengkel.",
+          "imagePath": "/products2/11. Jerigen Oli HDPE/jerigen-oli-4,5-liter.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/11.%20Jerigen%20Oli%20HDPE/jerigen-oli-4,5-liter.jpg"
+        },
+        {
+          "title": "JERIGEN OLI 4 LITER",
+          "dimensi": "209 X 101 X 287 MM",
+          "berat": "240 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen oli 4 liter merupakan pilihan kemasan standar yang banyak digunakan untuk berbagai merek oli kendaraan. Ukurannya pas untuk sekali penggantian oli mobil, sementara bahan plastiknya tahan terhadap sifat pelumas dan menjaga kualitas isi tetap terjamin. Desain kokoh dengan tampilan profesional menjadikan jerigen ini cocok untuk produk oli kemasan premium.",
+          "imagePath": "/products2/11. Jerigen Oli HDPE/jerigen-oli-4-liter.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/11.%20Jerigen%20Oli%20HDPE/jerigen-oli-4-liter.jpg"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "id": "jerigen-lipat",
+      "name": "Jerigen Lipat",
+      "products": [
+        {
+          "title": "JERIGEN LIPAT 5 LITER",
+          "dimensi": "205 X 181 X 181 MM",
+          "berat": "140 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Jerigen lipat 5 liter ini terbuat dari bahan plastik LDPE (Low Density Polyethylene) yang fleksibel namun tetap kuat. Desain lipatnya membuat jerigen mudah disimpan saat tidak digunakan, sehingga sangat praktis untuk kebutuhan rumah tangga, perjalanan, camping, hingga darurat air.",
+          "imagePath": "/products2/12. Jerigen Lipat/jerigen-lipat-5-liter.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/12.%20Jerigen%20Lipat/jerigen-lipat-5-liter.jpg"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "id": "botol-hdpe",
+      "name": "Botol HDPE",
+      "products": [
+        {
+          "title": "BOTOL M 1 LITER PANJANG",
+          "dimensi": "DIAMETER 85 MM - TINGGI 230 MM",
+          "berat": "80 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol HDPE 1 liter panjang hadir dengan desain ramping sehingga mudah disimpan dan ditangani. Cocok digunakan untuk cairan industri, pembersih rumah tangga, hingga kebutuhan laboratorium. Material HDPE membuat botol ini tahan terhadap bahan kimia ringan dan menjaga isi tetap aman.",
+          "imagePath": "/products2/13. Botol HDPE/botol-hdpe-1-liter-panjang.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/botol-hdpe-1-liter-panjang.jpg"
+        },
+        {
+          "title": "BOTOL M 1000 MK TUTUP TAKAR",
+          "dimensi": "205 X 181 X 181 MM",
+          "berat": "140 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol M1000 MK dilengkapi dengan tutup takar yang memudahkan pengguna dalam mengukur cairan sesuai kebutuhan. Ideal untuk produk kimia cair, deterjen, pembersih, maupun pupuk cair. Terbuat dari HDPE berkualitas tinggi yang kuat, tahan bocor, dan praktis digunakan.",
+          "imagePath": "/products2/13. Botol HDPE/botol-hdpe-1-liter-tutup-takar-pupuk.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/botol-hdpe-1-liter-tutup-takar-pupuk.jpg"
+        },
+        {
+          "title": "BOTOL M 1000",
+          "dimensi": "DIAMETER 98,5 MM - TINGGI 216 MM",
+          "berat": "80 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol M1000 adalah pilihan serbaguna untuk berbagai aplikasi. Dengan kapasitas 1 liter, botol ini cocok untuk cairan pembersih, produk kimia, maupun kebutuhan industri lainnya. Desain ergonomis dan tutup rapat menjaga isi tetap aman saat penyimpanan maupun distribusi.",
+          "imagePath": "/products2/13. Botol HDPE/Botol M1000.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/Botol%20M1000.jpg"
+        },
+        {
+          "title": "BOTOL KOTAK 0,5 KG",
+          "dimensi": "72,5 X 72,5 X 130 MM",
+          "berat": "35 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol HDPE berbentuk kotak dengan kapasitas 0,5 kg ini praktis untuk produk cair maupun semi-cair. Desain kotak memudahkan penyusunan di rak atau gudang, serta efisien dalam distribusi. Cocok untuk kemasan kecil produk industri, farmasi, maupun rumah tangga.",
+          "imagePath": "/products2/13. Botol HDPE/botol-hdpe-kotak-0,5kg.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/botol-hdpe-kotak-0,5kg.jpg"
+        },
+        {
+          "title": "BOTOL KOTAK 1 KG",
+          "dimensi": "89 X 89 X 161 MM",
+          "berat": "75 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Dengan kapasitas lebih besar, botol kotak 1 kg memberikan fleksibilitas lebih untuk berbagai kebutuhan. Bentuk kotak menjadikannya mudah ditata, hemat ruang, dan efisien untuk pengiriman maupun penyimpanan berskala besar.",
+          "imagePath": "/products2/13. Botol HDPE/botol-hdpe-kotak-1kg.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/botol-hdpe-kotak-1kg.jpg"
+        },
+        {
+          "title": "BOTOL BIOCLIN",
+          "dimensi": "DIAMETER 87,5 MM - TINGGI 244 MM",
+          "berat": "65 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol Bioclin didesain khusus untuk produk cairan pembersih dan desinfektan. Bentuknya ergonomis dengan leher botol yang memudahkan pemasangan tutup flip top atau trigger sprayer. HDPE yang digunakan menjamin ketahanan terhadap bahan kimia pembersih.",
+          "imagePath": "/products2/13. Botol HDPE/botol-hdpe-bioclin.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/botol-hdpe-bioclin.jpg"
+        },
+        {
+          "title": "BOTOL LYSOL 1 LITER",
+          "dimensi": "DIAMETER 97,2 MM - TINGGI 200 MM",
+          "berat": "110 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol ini cocok untuk kemasan cairan pembersih dan disinfektan rumah tangga maupun industri. Dengan kapasitas 1 liter, botol Lysol dibuat dari HDPE yang kuat, tahan benturan, dan aman untuk penyimpanan cairan berbasis kimia.",
+          "imagePath": "/products2/13. Botol HDPE/botol-hdpe-lysol-1-liter.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/botol-hdpe-lysol-1-liter.jpg"
+        },
+        {
+          "title": "BOTOL HYDRO",
+          "dimensi": "DIAMETER 82 MM - TINGGI 147 MM",
+          "berat": "57,2 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol Hydro dirancang untuk produk cair seperti pupuk cair, nutrisi tanaman, maupun bahan kimia pertanian lainnya. Kapasitas ideal dan desain praktis menjadikan botol ini mudah dibawa, disimpan, dan digunakan.",
+          "imagePath": "/products2/13. Botol HDPE/botol-hdpe-hydro-putih-susu.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/botol-hdpe-hydro-putih-susu.jpg"
+        },
+        {
+          "title": "BOTOL 500 CC NECK 24 MM WITH PUMP",
+          "dimensi": "DIAMETER 65,5 MM - TINGGI 133 MM",
+          "berat": "53,4 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol HDPE kapasitas 500 cc ini dilengkapi dengan pump berleher 24 mm, ideal untuk cairan pembersih, sabun cair, sanitizer, atau produk kosmetik. Desainnya praktis, higienis, dan memudahkan pengeluaran isi secara terukur.",
+          "imagePath": "/products2/13. Botol HDPE/Botol-500-CC-Neck-24-mm-With-Pump.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/Botol-500-CC-Neck-24-mm-With-Pump.jpg"
+        },
+        {
+          "title": "BOTOL 500 CC NECK 28 MM WITH PUMP",
+          "dimensi": "DIAMETER 74 MM - TINGGI 169 MM",
+          "berat": "58,4 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Mirip dengan versi 24 mm, botol 500 cc ini menggunakan pump berleher 28 mm untuk cairan dengan viskositas lebih tinggi. Cocok untuk lotion, cairan pembersih, hingga produk kesehatan. Material HDPE membuatnya tahan lama dan aman digunakan.",
+          "imagePath": "/products2/13. Botol HDPE/Botol-500-CC-Neck-28-mm-With-Pump.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/Botol-500-CC-Neck-28-mm-With-Pump.jpg"
+        },
+        {
+          "title": "BOTOL OLI 900 ML",
+          "dimensi": "129,5 X 81,3 X 215,5 MM",
+          "berat": "80 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol oli 900 ml hadir dengan desain khusus untuk cairan pelumas otomotif. Bentuk ergonomis memudahkan menuang, sementara HDPE yang digunakan menjamin ketahanan terhadap sifat kimia oli. Kapasitasnya pas untuk kebutuhan servis kendaraan roda dua maupun empat.",
+          "imagePath": "/products2/13. Botol HDPE/Botol Oli 900 ml.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/Botol%20Oli%20900%20ml.jpg"
+        },
+        {
+          "title": "BOTOL M 50-500 ML",
+          "dimensi": "DIAMETER 36,5 S/D 70 MM - TINGGI 68,8 SD 181 MM",
+          "berat": "9 - 40 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Botol plastik Seri M tersedia dalam berbagai ukuran mulai dari 50 ml, 100 ml, 250 ml, hingga 500 ml, sehingga fleksibel digunakan sesuai kebutuhan. Terbuat dari bahan plastik berkualitas tinggi yang aman, kuat, dan tahan lama.",
+          "imagePath": "/products2/13. Botol HDPE/botol-hdpe-50ml-100ml-250ml-500ml.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/13.%20Botol%20HDPE/botol-hdpe-50ml-100ml-250ml-500ml.jpg"
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "id": "kaleng-pail-plastik",
+      "name": "Kaleng & Pail Plastik",
+      "products": [
+        {
+          "title": "KALENG PLASTIK 0,75 KG",
+          "dimensi": "DIAMETER 114 MM - TINGGI 108,5 MM",
+          "berat": "55 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Kaleng plastik 0,75 kg dirancang khusus sebagai wadah kemasan untuk industri cat dinding, plamir, wood polish, dan produk sejenisnya. Terbuat dari plastik berkualitas tinggi yang kuat dan tahan lama, kaleng ini menjaga isi tetap aman, tidak mudah bocor, serta memiliki tutup rapat untuk mencegah penguapan.",
+          "imagePath": "/products2/14. Kaleng & Pail Plastik/kaleng-plastik-0,75-kg.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/14.%20Kaleng%20&%20Pail%20Plastik/kaleng-plastik-0,75-kg.jpg"
+        },
+        {
+          "title": "KALENG PLASTIK 1 KG",
+          "dimensi": "DIAMETER 114 MM - TINGGI 132 MM",
+          "berat": "58 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Ukuran Kaleng Plastik 1 kg sangat ideal untuk penjualan ritel hingga skala proyek kecil, dengan tutup rapat yang menjaga kualitas isi tetap konsisten hingga digunakan. Kaleng ini juga mudah dilabeli untuk branding produk sesuai kebutuhan industri.",
+          "imagePath": "/products2/14. Kaleng & Pail Plastik/kaleng-plastik-1-kg.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/14.%20Kaleng%20&%20Pail%20Plastik/kaleng-plastik-1-kg.jpg"
+        },
+        {
+          "title": "PAIL 1 KG MB2 NATURAL",
+          "dimensi": "DIAMETER 132,2 MM - TINGGI 121,4 MM",
+          "berat": "55 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Pail plastik 1 kg food grade dirancang aman untuk kemasan makanan seperti snack, kurma, bumbu, dan produk pangan lainnya. Terbuat dari plastik berkualitas tinggi yang tidak berbau, bebas racun, dan sudah memenuhi standar keamanan pangan.",
+          "imagePath": "/products2/14. Kaleng & Pail Plastik/pail-1kg-natural.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/14.%20Kaleng%20&%20Pail%20Plastik/pail-1kg-natural.jpg"
+        },
+        {
+          "title": "PAIL 1 KG MB2 PUTIH SUSU",
+          "dimensi": "DIAMETER 114 MM - TINGGI 108,5 MM",
+          "berat": "55 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Dengan ukuran praktis 1 kg, pail ini sangat cocok untuk kemasan ritel, menjaga produk tetap higienis, segar, dan terlindung dari kontaminasi. Tutup rapatnya memastikan isi tidak mudah tumpah dan tetap terjaga kualitasnya.",
+          "imagePath": "/products2/14. Kaleng & Pail Plastik/pail-1kg-susu.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/14.%20Kaleng%20&%20Pail%20Plastik/pail-1kg-susu.jpg"
+        },
+        {
+          "title": "PAIL 5 KG PANJANG",
+          "dimensi": "DIAMETER 167 MM - TINGGI 199 MM",
+          "berat": "200 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Pail plastik 5 kg adalah kemasan serbaguna yang bisa digunakan baik untuk industri makanan (seperti margarin, saus, atau adonan) maupun produk non-pangan seperti cat, lem, atau bahan kimia. Dengan kapasitas sedang, pail ini mudah diangkut dan disimpan, serta dilengkapi tutup rapat agar isi tetap aman dari kebocoran dan kontaminasi.",
+          "imagePath": "/products2/14. Kaleng & Pail Plastik/pail-5kg-panjang-putih-susu.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/14.%20Kaleng%20&%20Pail%20Plastik/pail-5kg-panjang-putih-susu.jpg"
+        },
+        {
+          "title": "PAIL 10 KG MB2",
+          "dimensi": "DIAMETER 322 MM - TINGGI 263,5 MM",
+          "berat": "365 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Pail plastik 10 kg sangat cocok untuk kebutuhan industri skala menengah. Kapasitasnya cukup besar untuk menyimpan cat, bahan bangunan, margarin, hingga produk kimia cair maupun padat. Terbuat dari plastik tebal yang kuat, pail ini tahan terhadap benturan, mudah ditumpuk, serta aman untuk transportasi jarak jauh.",
+          "imagePath": "/products2/14. Kaleng & Pail Plastik/pail-10kg-panjang-putih-susu.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/14.%20Kaleng%20&%20Pail%20Plastik/pail-10kg-panjang-putih-susu.jpg"
+        },
+        {
+          "title": "PAIL 25 KG MB5",
+          "dimensi": "DIAMETER 322 MM - TINGGI 370 MM",
+          "berat": "760 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Pail plastik 25 kg dirancang untuk kebutuhan industri berskala besar. Kapasitas besar ini ideal digunakan untuk penyimpanan cat, bahan kimia, bahan baku makanan, atau produk pabrikan lainnya. Dengan material plastik berkualitas tinggi, pail ini memiliki kekuatan ekstra, tidak mudah pecah, dan mampu melindungi isi dari kebocoran. Desainnya memungkinkan penyimpanan efisien di gudang maupun kontainer, menjadikannya solusi ideal untuk distribusi massal.",
+          "imagePath": "/products2/14. Kaleng & Pail Plastik/pail-25kg-putih-susu.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/14.%20Kaleng%20&%20Pail%20Plastik/pail-25kg-putih-susu.jpg"
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "id": "perikanan-dan-kelautan",
+      "name": "Perikanan dan Kelautan",
+      "products": [
+        {
+          "title": "FLOAT BALL 30 CM",
+          "dimensi": "DIAMETER 300 MM",
+          "berat": "1300 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Pelampung plastik berdiameter 30 cm yang kuat dan tahan cuaca, cocok untuk kebutuhan perikanan, tambak, dan aplikasi perairan ringan.",
+          "imagePath": "/products2/15. Perikanan dan Kelautan/Float Ball 30 cm.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/15.%20Perikanan%20dan%20Kelautan/Float%20Ball%2030%20cm.jpg"
+        },
+        {
+          "title": "FLOAT BALL 36 CM",
+          "dimensi": "DIAMETER 360 MM",
+          "berat": "2000 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Pelampung 36 cm dengan daya apung stabil, dirancang untuk penggunaan outdoor dan area perairan jangka panjang.",
+          "imagePath": "/products2/15. Perikanan dan Kelautan/Float Ball 36 cm.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/15.%20Perikanan%20dan%20Kelautan/Float%20Ball%2036%20cm.jpg"
+        },
+        {
+          "title": "FLOAT BALL 40 CM",
+          "dimensi": "DIAMETER 400 MM",
+          "berat": "2300 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Pelampung besar 40 cm yang memberikan daya apung maksimal, ideal untuk tambak, keramba, atau kebutuhan industri perairan.",
+          "imagePath": "/products2/15. Perikanan dan Kelautan/Float Ball 40 cm.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/15.%20Perikanan%20dan%20Kelautan/Float%20Ball%2040%20cm.jpg"
+        },
+        {
+          "title": "CONTAINER SOFT SHELLED CRAB",
+          "dimensi": "260 X 207 X 105 MM",
+          "berat": "232 GR",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Wadah khusus untuk penyimpanan dan transportasi kepiting lunak menggunakan material plastik berkualitas, aman, kuat, dan mudah dibersihkan.",
+          "imagePath": "/products2/15. Perikanan dan Kelautan/HDPE Crab container.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/15.%20Perikanan%20dan%20Kelautan/HDPE%20Crab%20container.jpg"
+        },
+        {
+          "title": "CLAM BASKET TYPE 01",
+          "dimensi": "700 X 200 X 200 MM",
+          "berat": "1,41 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Keranjang kerang berdimensi 700x200x200 mm dengan ventilasi optimal untuk sortir, panen, dan penyimpanan hasil laut.",
+          "imagePath": "/products2/15. Perikanan dan Kelautan/Clam Basket Type 01.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/15.%20Perikanan%20dan%20Kelautan/Clam%20Basket%20Type%2001.jpg"
+        },
+        {
+          "title": "CLAM BASKET TYPE 02",
+          "dimensi": "850 X 150 X 150 MM",
+          "berat": "1,2 KG",
+          "bebanStatis": "",
+          "kapasitas": "",
+          "deskripsi": "Keranjang kerang ukuran 850x150x150 mm yang ramping dan ringan, cocok untuk budidaya serta penanganan hasil panen di area perairan.",
+          "imagePath": "/products2/15. Perikanan dan Kelautan/Clam Basket Type 02.jpg",
+          "imageUrl": "https://redesign-development-website-perusa.vercel.app/products2/15.%20Perikanan%20dan%20Kelautan/Clam%20Basket%20Type%2002.jpg"
+        }
+      ]
+    }
+  ]
+}

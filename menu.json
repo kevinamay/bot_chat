@@ -1,0 +1,41 @@
+{
+  "enabled": true,
+  "businessName": "CV. Asia Plastik",
+  "greetingWithName": "Hai kak {{name}} 👋",
+  "greetingFallback": "Hai kak 👋",
+  "workHoursIntro": "Selamat datang di *CV. Asia Plastik* ✨\nSpesialis Manufaktur & Kemasan Plastik (Injection & Blow Moulding, ISO 9001:2015).\n\nSilakan pilih informasi di bawah ini sambil menunggu admin membalas ya:",
+  "afterHoursIntro": "Selamat datang di *CV. Asia Plastik* ✨\nSaat ini kami sedang di luar jam operasional (Senin–Sabtu, 08.00–16.30 WIB).\nSambil menunggu admin membalas saat jam kerja, silakan pilih informasi di bawah ini:",
+  "footer": "Atau ketik 1, 2, 3 • Admin akan membalas secepatnya",
+  "afterHoursFooter": "Atau ketik 1, 2, 3",
+  "homeButton": {
+    "id": "menu_home",
+    "text": "Menu Utama",
+    "aliases": ["0", "menu", "menu utama", "kembali"]
+  },
+  "options": [
+    {
+      "id": "menu_produk",
+      "text": "Informasi Produk",
+      "aliases": ["1", "informasi produk", "produk", "katalog", "daftar kategori", "harga", "informasi layanan", "layanan"],
+      "entersStage": "products",
+      "reply": "📦 *Informasi Produk — CV. ASIA PLASTIK*\n_(Manufaktur Injection & Blow Moulding sejak 1985 • Standar ISO 9001:2015)_\n\n*15 Kategori Produk Kami:*\n1. Pallet Industri (Flagship: Pallet P Series, beban statis 3.000 kg)\n2. Keranjang Industri (Food Grade, contoh: T-25 ±55L)\n3. Box Lipat (Hemat ruang hingga 75%, ±60L)\n4. Blok & Kerucut Lalu Lintas (Road Barrier UV Stabilized 150–200L)\n5. Botol Pupuk PET (contoh: Agro 1L tutup takar presisi)\n6. Kemasan Kosmetik\n7. Botol Minyak Goreng\n8. Beragam Kemasan PET\n9. Jerigen HDPE\n10. Jerigen Chemical HDPE (contoh: 20L Chemical Grade)\n11. Jerigen Oli\n12. Jerigen Lipat\n13. Botol HDPE\n14. Kaleng & Pail Plastik\n15. Perikanan & Kelautan\n\n👉 *Ketik angka 1–15* untuk melihat daftar produk & *foto produk* sesuai kategori yang dipilih.\n✨ Tersedia juga *Produk Custom & Kontrak B2B*.\n🌐 Katalog lengkap: https://redesign-development-website-perusa.vercel.app/products",
+      "showBackButtons": true
+    },
+    {
+      "id": "menu_lokasi",
+      "text": "Lokasi & Jam Buka",
+      "aliases": ["2", "lokasi & jam buka", "lokasi", "cabang", "alamat", "jam buka"],
+      "entersStage": "main",
+      "reply": "📍 *Kantor & Pabrik — CV. ASIA PLASTIK*\n\n🏭 *Kantor & Pabrik Utama:*\nJalan Rungkut Industri III/27A, Surabaya - Indonesia (60293)\n\n🏬 *Kantor, Pabrik & Retail (PT. Asia Plastik):*\nKawasan Industri Rungkut, Surabaya - Jawa Timur\n\n🕒 *Jam Operasional:*\nSenin – Sabtu: 08.00 – 16.30 WIB\nMinggu / Tanggal Merah: Tutup\n\n☎️ Telp: +6231 8433078 / 8439998 / 8439145\n📧 Email: marketing@asiaplastik.com\n🌐 Info lengkap: https://redesign-development-website-perusa.vercel.app/kontak",
+      "showBackButtons": true
+    },
+    {
+      "id": "menu_cs",
+      "text": "Hubungi CS",
+      "aliases": ["3", "hubungi cs", "cs", "admin", "customer service"],
+      "entersStage": "main",
+      "reply": "👩‍💻 *Menghubungkan ke Admin / Sales CV. Asia Plastik*\n\nBaik kak, pesan kamu sudah masuk antrean kami.\nSilakan tuliskan kebutuhan produk / permintaan penawaran (RFQ), admin kami akan segera membalas secara langsung 🙏",
+      "showBackButtons": false
+    }
+  ]
+}

@@ -23,6 +23,7 @@ const baseConfig = loadConfig({
   WORK_END: '17:00',
   WORK_HOURS_MESSAGE: 'Pesan jam kerja',
   AFTER_HOURS_MESSAGE: 'Pesan luar jam kerja',
+  MENU_ENABLED: 'false',
 });
 
 test('jadwal jam kerja: Senin-Sabtu 08:00-17:00 WIB, Minggu libur', () => {
@@ -189,6 +190,148 @@ test('end-to-end handler: auto-reply 1x/hari, auto-pause admin, dan self-test !t
     assert.equal(sentMessages.length, 2);
     assert.equal(sentMessages[1].jid, '6281111111111@s.whatsapp.net');
     assert.match(sentMessages[1].text, /TEST BOT \| JAM_KERJA/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause admin', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-menu-test-'));
+  const statePath = path.join(tmpDir, 'daily-state.json');
+
+  try {
+    const fixedNow = new Date('2026-12-17T09:00:00+07:00');
+    const fixedTs = Math.floor(fixedNow.getTime() / 1000);
+    const stateStore = new DailyStateStore(statePath, 'Asia/Jakarta');
+    const menuConfig = loadConfig({
+      TIMEZONE: 'Asia/Jakarta',
+      WORK_DAYS: '1,2,3,4,5,6',
+      WORK_START: '08:00',
+      WORK_END: '17:00',
+      MENU_ENABLED: 'true',
+      REPLY_DELAY_MIN_MS: '0',
+      REPLY_DELAY_MAX_MS: '0',
+    });
+    assert.ok(menuConfig.menu, 'menu.json harus berhasil dimuat');
+
+    const ownIds = new Set(['6281111111111@s.whatsapp.net', '6281111111111']);
+    const sentPayloads = [];
+
+    const mockSock = {
+      async sendPresenceUpdate() {},
+      async sendMessage(jid, content) {
+        const id = `BOT-${sentPayloads.length + 1}`;
+        sentPayloads.push({ id, jid, content });
+        return { key: { id } };
+      },
+    };
+
+    const handler = createMessageHandler({
+      config: menuConfig,
+      stateStore,
+      ownIds,
+      log: () => {},
+      nowFn: () => fixedNow,
+      sleepFn: async () => {},
+      fetchImageFn: async () => Buffer.from('fake-jpeg-bytes'),
+    });
+
+    // 1) Pelanggan "Sarah" chat pertama kali -> dapat sapaan "Hai kak Sarah 👋" + 3 tombol
+    await handler(mockSock, {
+      key: { id: 'U1', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+      pushName: 'Sarah',
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Halo kak' },
+    });
+    assert.equal(sentPayloads.length, 1);
+    assert.match(sentPayloads[0].content.interactive.body, /Hai kak Sarah 👋/);
+    assert.match(sentPayloads[0].content.interactive.body, /Asia Plastik/);
+    assert.deepEqual(
+      sentPayloads[0].content.interactive.nativeFlow.buttons.map((b) => b.text),
+      ['Informasi Produk', 'Lokasi & Jam Buka', 'Hubungi CS']
+    );
+
+    // 2) Pelanggan chat bebas lagi (bukan opsi menu) -> bot diam (tidak spam)
+    await handler(mockSock, {
+      key: { id: 'U2', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+      pushName: 'Sarah',
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Mau tanya dong' },
+    });
+    assert.equal(sentPayloads.length, 1);
+
+    // 3) Pelanggan klik tombol "Informasi Produk" -> masuk stage "products" (daftar 15 kategori)
+    await handler(mockSock, {
+      key: { id: 'U3', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+      pushName: 'Sarah',
+      messageTimestamp: fixedTs,
+      message: {
+        interactiveResponseMessage: {
+          body: { text: 'Informasi Produk' },
+          nativeFlowResponseMessage: {
+            name: 'quick_reply',
+            paramsJson: JSON.stringify({ id: 'menu_produk' }),
+          },
+        },
+      },
+    });
+    assert.equal(sentPayloads.length, 2);
+    assert.match(sentPayloads[1].content.interactive.body, /Informasi Produk — CV\. ASIA PLASTIK/);
+    assert.equal(
+      stateStore.getRecord('6282222222222@s.whatsapp.net', fixedNow)?.menuStage,
+      'products'
+    );
+
+    // 4) Saat di stage "products", pelanggan ketik "3" (Box Lipat, 2 produk) -> kirim daftar + 2 foto + tombol lanjutan
+    await handler(mockSock, {
+      key: { id: 'U4', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+      pushName: 'Sarah',
+      messageTimestamp: fixedTs,
+      message: { conversation: '3' },
+    });
+    // 2 sebelumnya + 1 teks daftar + 2 foto produk + 1 tombol lanjutan = 6
+    assert.equal(sentPayloads.length, 6);
+    assert.match(sentPayloads[2].content.text, /Kategori 3: Box Lipat/);
+    assert.ok(Buffer.isBuffer(sentPayloads[3].content.image));
+    assert.match(sentPayloads[3].content.caption, /BOX LIPAT/i);
+    assert.ok(Buffer.isBuffer(sentPayloads[4].content.image));
+    assert.match(sentPayloads[5].content.interactive.body, /Foto produk selesai dikirim/);
+
+    // 5) Pelanggan ketik "0" -> kembali ke Menu Utama (stage "main"), lalu ketik "2" -> Lokasi & Jam Buka
+    await handler(mockSock, {
+      key: { id: 'U5', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+      pushName: 'Sarah',
+      messageTimestamp: fixedTs,
+      message: { conversation: '0' },
+    });
+    assert.equal(sentPayloads.length, 7);
+    assert.equal(
+      stateStore.getRecord('6282222222222@s.whatsapp.net', fixedNow)?.menuStage,
+      'main'
+    );
+
+    await handler(mockSock, {
+      key: { id: 'U6', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+      pushName: 'Sarah',
+      messageTimestamp: fixedTs,
+      message: { conversation: '2' },
+    });
+    assert.equal(sentPayloads.length, 8);
+    assert.match(sentPayloads[7].content.interactive.body, /Rungkut Industri III\/27A/);
+
+    // 6) Admin asli membalas manual -> auto-pause, lalu pelanggan ketik "1" pun bot tetap diam!
+    await handler(mockSock, {
+      key: { id: 'A1', remoteJid: '6282222222222@s.whatsapp.net', fromMe: true },
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Halo kak Sarah, dengan admin di sini' },
+    });
+    await handler(mockSock, {
+      key: { id: 'U7', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+      pushName: 'Sarah',
+      messageTimestamp: fixedTs,
+      message: { conversation: '1' },
+    });
+    assert.equal(sentPayloads.length, 8);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

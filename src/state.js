@@ -63,13 +63,23 @@ export class DailyStateStore {
     return this.data.contacts[contactKey] || null;
   }
 
-  markBotReplied(contactKey, mode, date = new Date()) {
+  markBotReplied(contactKey, mode, date = new Date(), menuStage = 'main') {
     this._ensureToday(date);
     this.data.contacts[contactKey] = {
       status: 'bot_replied',
       mode,
+      menuStage,
       updatedAt: date.toISOString(),
     };
+    this._save();
+  }
+
+  setMenuStage(contactKey, menuStage, date = new Date()) {
+    this._ensureToday(date);
+    const existing = this.data.contacts[contactKey];
+    if (!existing || existing.status === 'admin_paused') return;
+    existing.menuStage = menuStage;
+    existing.updatedAt = date.toISOString();
     this._save();
   }
 

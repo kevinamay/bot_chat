@@ -1,6 +1,8 @@
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadMenuConfig } from './menu.js';
+import { loadCatalog } from './catalog.js';
 
 dotenv.config();
 
@@ -49,18 +51,42 @@ function parsePositiveInt(raw, fallback) {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
+function parseBoolean(raw, fallback = true) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return fallback;
+  const val = String(raw).trim().toLowerCase();
+  if (['false', '0', 'no', 'off'].includes(val)) return false;
+  if (['true', '1', 'yes', 'on'].includes(val)) return true;
+  return fallback;
+}
+
 export function loadConfig(env = process.env) {
   const replyDelayMinMs = parsePositiveInt(env.REPLY_DELAY_MIN_MS, 2000);
   const replyDelayMaxMs = Math.max(
     replyDelayMinMs,
     parsePositiveInt(env.REPLY_DELAY_MAX_MS, 3500)
   );
+  const menuFile = env.MENU_FILE
+    ? path.resolve(ROOT_DIR, env.MENU_FILE)
+    : path.join(ROOT_DIR, 'menu.json');
+  const catalogFile = env.CATALOG_FILE
+    ? path.resolve(ROOT_DIR, env.CATALOG_FILE)
+    : path.join(ROOT_DIR, 'catalog.json');
+  const menuEnabled = parseBoolean(env.MENU_ENABLED, true);
+  const loadedMenu = menuEnabled ? loadMenuConfig(menuFile) : null;
+  const menu = loadedMenu && loadedMenu.enabled !== false ? loadedMenu : null;
+  const catalog = menu ? loadCatalog(catalogFile) : null;
+  const maxPhotosPerCategory = parsePositiveInt(env.MAX_PHOTOS_PER_CATEGORY, 6);
 
   return {
     rootDir: ROOT_DIR,
     authDir: path.join(ROOT_DIR, 'auth_info'),
     stateFile: path.join(ROOT_DIR, 'data', 'daily-state.json'),
     qrImagePath: path.join(ROOT_DIR, 'qr.png'),
+    menuFile,
+    menu,
+    catalogFile,
+    catalog,
+    maxPhotosPerCategory,
     timezone: (env.TIMEZONE || 'Asia/Jakarta').trim(),
     workDays: parseDays(env.WORK_DAYS),
     workStart: (env.WORK_START || '08:00').trim(),

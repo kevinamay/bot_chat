@@ -12,6 +12,18 @@ import QRCode from 'qrcode';
 import { getReplyForNow, getZonedParts } from './schedule.js';
 import { DailyStateStore } from './state.js';
 import {
+  buildOptionReplyPayload,
+  buildWelcomeMenuPayload,
+  extractDisplayName,
+  matchMenuSelection,
+} from './menu.js';
+import {
+  buildAfterCategoryPayload,
+  fetchProductImageBuffer,
+  formatCategorySummaryMessage,
+  formatProductPhotoCaption,
+} from './catalog.js';
+import {
   extractContactInfo,
   isPrivateChatJid,
   isSelfChat,
@@ -73,7 +85,9 @@ export function createMessageHandler({
   log = (message) => logInfo(config, message),
   nowFn = () => new Date(),
   sleepFn = sleep,
+  fetchImageFn = fetchProductImageBuffer,
 }) {
+  let selfMenuStage = null;
   const trackBotMessage =
     rememberBotMessage ||
     ((id) => {
@@ -81,7 +95,108 @@ export function createMessageHandler({
       botSentMessageIds.set(id, Date.now());
     });
 
-  async function runSelfTestReply(sock, contact) {
+  async function sendWithFallback(sock, jid, { interactivePayload, fallbackTextPayload }, contextLabel) {
+    try {
+      return await sock.sendMessage(jid, interactivePayload);
+    } catch (err) {
+      if (interactivePayload !== fallbackTextPayload) {
+        log(`[MENU FALLBACK | ${contextLabel}] Gagal kirim tombol (${err?.message || err}), beralih ke teks bernomor.`);
+        return await sock.sendMessage(jid, fallbackTextPayload);
+      }
+      throw err;
+    }
+  }
+
+  async function sendWelcomeReply(sock, contact, displayName, reply) {
+    if (config.menu) {
+      const payloads = buildWelcomeMenuPayload(config.menu, {
+        inWorkHours: reply.inWorkHours,
+        displayName,
+      });
+      return await sendWithFallback(sock, contact.replyJid, payloads, reply.mode);
+    }
+    return await sock.sendMessage(contact.replyJid, { text: reply.text });
+  }
+
+  async function sendCategoryProductsWithPhotos(sock, contact, category, { checkAdminPause = true } = {}) {
+    const maxPhotos =
+      config.maxPhotosPerCategory > 0
+        ? config.maxPhotosPerCategory
+        : category.products.length;
+    const summaryText = formatCategorySummaryMessage(config.catalog, category, maxPhotos);
+    const summarySent = await sock.sendMessage(contact.replyJid, { text: summaryText });
+    trackBotMessage(summarySent?.key?.id);
+
+    const productsToPhoto = category.products.slice(0, maxPhotos);
+    let sentPhotoCount = 0;
+
+    for (let i = 0; i < productsToPhoto.length; i++) {
+      if (checkAdminPause && stateStore.getRecord(contact.contactKey, nowFn())?.status === 'admin_paused') {
+        return { sentPhotoCount, abortedByAdmin: true };
+      }
+
+      const product = productsToPhoto[i];
+      if (!product.imageUrl) continue;
+
+      try {
+        const buffer = await fetchImageFn(product.imageUrl);
+        if (!buffer) continue;
+
+        if (checkAdminPause && stateStore.getRecord(contact.contactKey, nowFn())?.status === 'admin_paused') {
+          return { sentPhotoCount, abortedByAdmin: true };
+        }
+
+        const caption = formatProductPhotoCaption(category, product, i, productsToPhoto.length);
+        const imgSent = await sock.sendMessage(contact.replyJid, {
+          image: buffer,
+          caption,
+        });
+        trackBotMessage(imgSent?.key?.id);
+        sentPhotoCount++;
+
+        if (i < productsToPhoto.length - 1) {
+          await sleepFn(600);
+        }
+      } catch (err) {
+        log(`[FOTO PRODUK] Gagal kirim foto "${product.title}": ${err?.message || err}`);
+      }
+    }
+
+    if (checkAdminPause && stateStore.getRecord(contact.contactKey, nowFn())?.status === 'admin_paused') {
+      return { sentPhotoCount, abortedByAdmin: true };
+    }
+
+    const afterPayloads = buildAfterCategoryPayload(config.menu, config.catalog);
+    const afterSent = await sendWithFallback(sock, contact.replyJid, afterPayloads, `after_${category.id}`);
+    trackBotMessage(afterSent?.key?.id);
+    return { sentPhotoCount, abortedByAdmin: false };
+  }
+
+  async function sendMenuSelectionReply(sock, contact, displayName, match, reply, { isSelf = false } = {}) {
+    if (match.type === 'home') {
+      const sent = await sendWelcomeReply(sock, contact, displayName, reply);
+      trackBotMessage(sent?.key?.id);
+      return { nextStage: 'main', label: 'Menu Utama' };
+    }
+    if (match.type === 'category') {
+      const { sentPhotoCount } = await sendCategoryProductsWithPhotos(sock, contact, match.category, {
+        checkAdminPause: !isSelf,
+      });
+      return {
+        nextStage: 'products',
+        label: `Kategori ${match.category.number}: ${match.category.name} (${sentPhotoCount} foto)`,
+      };
+    }
+    const payloads = buildOptionReplyPayload(config.menu, match.option);
+    const sent = await sendWithFallback(sock, contact.replyJid, payloads, match.option.id);
+    trackBotMessage(sent?.key?.id);
+    return {
+      nextStage: match.option.entersStage || 'main',
+      label: match.option.text,
+    };
+  }
+
+  async function runSelfTestReply(sock, contact, msg) {
     const delayMs = randomDelayMs(
       config.replyDelayMinMs,
       config.replyDelayMaxMs
@@ -90,9 +205,16 @@ export function createMessageHandler({
     await sleepFn(delayMs);
 
     const reply = getReplyForNow(config, nowFn());
-    const sent = await sock.sendMessage(contact.replyJid, {
-      text: `[TEST BOT | ${reply.mode}]\n${reply.text}`,
-    });
+    const displayName = extractDisplayName(msg);
+    let sent;
+    if (config.menu) {
+      sent = await sendWelcomeReply(sock, contact, displayName, reply);
+      selfMenuStage = 'main';
+    } else {
+      sent = await sock.sendMessage(contact.replyJid, {
+        text: `[TEST BOT | ${reply.mode}]\n${reply.text}`,
+      });
+    }
     trackBotMessage(sent?.key?.id);
     await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
     log(`[SELF-TEST | ${reply.mode}] Balasan uji coba terkirim ke diri sendiri (jeda ${delayMs}ms)`);
@@ -105,14 +227,38 @@ export function createMessageHandler({
     const contact = extractContactInfo(msg);
     if (!contact.contactKey) return;
 
-    // Abaikan chat ke diri sendiri ("Message Yourself"), kecuali perintah !testbot
+    // Abaikan chat ke diri sendiri ("Message Yourself"), kecuali perintah !testbot atau interaksi menu uji coba
     if (isSelfChat(contact, ownIds)) {
       const msgId = msg.key.id;
       if (msgId && botSentMessageIds.has(msgId)) return;
       if (isStaleMessage(msg, config.maxMessageAgeSeconds, nowFn().getTime())) return;
-      const text = extractMessageText(msg).trim().toLowerCase();
-      if (text === '!testbot') {
-        await runSelfTestReply(sock, contact);
+      const text = extractMessageText(msg).trim();
+      if (text.toLowerCase() === '!testbot') {
+        await runSelfTestReply(sock, contact, msg);
+        return;
+      }
+      if (config.menu) {
+        // Di chat diri sendiri: tombol selalu diterima; ketikan angka 1-15/0 diterima jika sedang di mode uji coba menu
+        const activeSelfStage = selfMenuStage || 'main';
+        const selfMatch = matchMenuSelection(
+          config.menu,
+          msg,
+          selfMenuStage ? text : '',
+          { stage: activeSelfStage, catalog: config.catalog }
+        );
+        if (selfMatch && (selfMatch.fromButton || selfMenuStage === 'products' || selfMatch.type === 'home')) {
+          const reply = getReplyForNow(config, nowFn());
+          const { nextStage, label } = await sendMenuSelectionReply(
+            sock,
+            contact,
+            extractDisplayName(msg),
+            selfMatch,
+            reply,
+            { isSelf: true }
+          );
+          selfMenuStage = nextStage;
+          log(`[SELF-TEST MENU] Respons "${label}" terkirim.`);
+        }
       }
       return;
     }
@@ -146,44 +292,79 @@ export function createMessageHandler({
       return;
     }
 
-    // Cek apakah sudah ditangani hari ini atau sedang dalam jeda mengetik
-    if (
-      inProgressContacts.has(contact.contactKey) ||
-      stateStore.isHandledToday(contact.contactKey, nowFn())
-    ) {
+    if (inProgressContacts.has(contact.contactKey)) {
+      return;
+    }
+
+    const existingRecord = stateStore.getRecord(contact.contactKey, nowFn());
+    // Jika admin asli sudah membalas manual hari ini -> bot diam total sampai 00:00
+    if (existingRecord?.status === 'admin_paused') {
+      return;
+    }
+
+    const currentStage = existingRecord?.menuStage || 'main';
+    const plainText = extractMessageText(msg);
+    const menuMatch = config.menu
+      ? matchMenuSelection(config.menu, msg, plainText, {
+          stage: currentStage,
+          catalog: config.catalog,
+        })
+      : null;
+
+    // Jika sudah dibalas bot hari ini: hanya proses bila pelanggan klik tombol / pilih opsi menu / pilih nomor kategori
+    if (existingRecord && !menuMatch) {
       return;
     }
 
     // Kunci sementara agar chat beruntun dalam 1 detik tidak memicu balasan ganda
     inProgressContacts.add(contact.contactKey);
     try {
-      const delayMs = randomDelayMs(
-        config.replyDelayMinMs,
-        config.replyDelayMaxMs
-      );
+      const delayMs = existingRecord
+        ? Math.min(randomDelayMs(config.replyDelayMinMs, config.replyDelayMaxMs), 1200)
+        : randomDelayMs(config.replyDelayMinMs, config.replyDelayMaxMs);
 
       // Tampilkan status "sedang mengetik..." agar terasa natural
       await sock.sendPresenceUpdate('composing', contact.replyJid).catch(() => {});
       await sleepFn(delayMs);
 
-      // Cek ulang: jangan kirim jika ternyata admin sudah keburu membalas selama jeda 2-3 detik!
-      if (stateStore.isHandledToday(contact.contactKey, nowFn())) {
+      // Cek ulang: jangan kirim jika ternyata admin sudah keburu membalas selama jeda!
+      const latestRecord = stateStore.getRecord(contact.contactKey, nowFn());
+      if (latestRecord?.status === 'admin_paused') {
+        await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
+        return;
+      }
+      if (!existingRecord && latestRecord) {
         await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
         return;
       }
 
       const reply = getReplyForNow(config, nowFn());
-      const sent = await sock.sendMessage(contact.replyJid, {
-        text: reply.text,
-      });
+      const displayName = extractDisplayName(msg);
 
-      trackBotMessage(sent?.key?.id);
-      stateStore.markBotReplied(contact.contactKey, reply.mode, nowFn());
-      await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
+      if (existingRecord && menuMatch) {
+        const { nextStage, label } = await sendMenuSelectionReply(
+          sock,
+          contact,
+          displayName,
+          menuMatch,
+          reply
+        );
+        stateStore.setMenuStage(contact.contactKey, nextStage, nowFn());
+        await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
 
-      log(
-        `[AUTO-REPLY | ${reply.mode}] Terkirim ke ${contact.phoneNumber || contact.contactKey} (jeda ${delayMs}ms)`
-      );
+        log(
+          `[MENU REPLY | ${label}] Terkirim ke ${contact.phoneNumber || contact.contactKey} (jeda ${delayMs}ms)`
+        );
+      } else {
+        const sent = await sendWelcomeReply(sock, contact, displayName, reply);
+        trackBotMessage(sent?.key?.id);
+        stateStore.markBotReplied(contact.contactKey, reply.mode, nowFn(), 'main');
+        await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
+
+        log(
+          `[AUTO-REPLY | ${reply.mode}${config.menu ? ' + MENU' : ''}] Terkirim ke ${contact.phoneNumber || contact.contactKey} (jeda ${delayMs}ms)`
+        );
+      }
     } finally {
       inProgressContacts.delete(contact.contactKey);
     }
@@ -286,16 +467,33 @@ export async function startBot(config, options = {}) {
           try {
             await sleep(2000);
             const reply = getReplyForNow(config, new Date());
-            const testMsg =
-              `✅ *TEST KONEKSI BOT BERHASIL*\n` +
-              `Bot aktif di nomor *${me}*.\n` +
-              `Mode saat ini: *${reply.mode}*\n\n` +
-              `Contoh balasan otomatis yang akan terkirim ke pengirim baru:\n` +
-              `"${reply.text}"\n\n` +
-              `_(Tips: balas *!testbot* di chat ini kapan saja untuk mengetes respons bot tanpa perlu HP kedua.)_`;
-            const sent = await sock.sendMessage(selfJid, { text: testMsg });
+            let sent;
+            if (config.menu) {
+              const { interactivePayload, fallbackTextPayload } = buildWelcomeMenuPayload(
+                config.menu,
+                { inWorkHours: reply.inWorkHours, displayName: sock.user?.name || '' }
+              );
+              try {
+                sent = await sock.sendMessage(selfJid, interactivePayload);
+              } catch (interactiveErr) {
+                logInfo(
+                  config,
+                  `[SELF-TEST] Tombol interaktif gagal (${interactiveErr?.message || interactiveErr}), mengirim teks fallback...`
+                );
+                sent = await sock.sendMessage(selfJid, fallbackTextPayload);
+              }
+            } else {
+              const testMsg =
+                `✅ *TEST KONEKSI BOT BERHASIL*\n` +
+                `Bot aktif di nomor *${me}*.\n` +
+                `Mode saat ini: *${reply.mode}*\n\n` +
+                `Contoh balasan otomatis yang akan terkirim ke pengirim baru:\n` +
+                `"${reply.text}"\n\n` +
+                `_(Tips: balas *!testbot* di chat ini kapan saja untuk mengetes respons bot tanpa perlu HP kedua.)_`;
+              sent = await sock.sendMessage(selfJid, { text: testMsg });
+            }
             rememberBotMessage(sent?.key?.id);
-            logInfo(config, `[SELF-TEST] Pesan tes koneksi terkirim ke ${me} (chat diri sendiri).`);
+            logInfo(config, `[SELF-TEST] Pesan menu uji coba terkirim ke ${me} (chat diri sendiri).`);
           } catch (err) {
             logInfo(config, `[SELF-TEST] Gagal mengirim pesan tes koneksi: ${err?.message || err}`);
           }
