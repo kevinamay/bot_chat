@@ -321,6 +321,17 @@ test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause 
     assert.match(sentPayloads[7].content.interactive.body, /maps\.app\.goo\.gl\/TUfEKgp7Mpuw8ntN8/);
     assert.match(sentPayloads[7].content.interactive.body, /maps\.app\.goo\.gl\/Fmfe9x2CxzNP7FJTA/);
 
+    // 5b) Pelanggan ketik "3" (Hubungi CS) -> keluar nomor WA CS & Sales resmi dari web
+    await handler(mockSock, {
+      key: { id: 'U6b', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+      pushName: 'Sarah',
+      messageTimestamp: fixedTs,
+      message: { conversation: '3' },
+    });
+    assert.equal(sentPayloads.length, 9);
+    assert.match(sentPayloads[8].content.text, /62 811-322-9988/);
+    assert.match(sentPayloads[8].content.text, /62 851-4200-0027/);
+
     // 6) Admin asli membalas manual -> auto-pause, lalu pelanggan ketik "1" pun bot tetap diam!
     await handler(mockSock, {
       key: { id: 'A1', remoteJid: '6282222222222@s.whatsapp.net', fromMe: true },
@@ -333,7 +344,7 @@ test('interactive menu: sapaan nama + tombol klik + fallback angka + auto-pause 
       messageTimestamp: fixedTs,
       message: { conversation: '1' },
     });
-    assert.equal(sentPayloads.length, 8);
+    assert.equal(sentPayloads.length, 9);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
