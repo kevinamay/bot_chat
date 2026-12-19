@@ -76,7 +76,7 @@ export function loadConfig(env = process.env) {
   const menu = loadedMenu && loadedMenu.enabled !== false ? loadedMenu : null;
   const catalog = menu ? loadCatalog(catalogFile) : null;
   const menuDelaySeconds = parsePositiveInt(env.MENU_DELAY_SECONDS, 120);
-  const maxPhotosPerCategory = parsePositiveInt(env.MAX_PHOTOS_PER_CATEGORY, 6);
+  const maxPhotosPerCategory = parsePositiveInt(env.MAX_PHOTOS_PER_CATEGORY, 0);
 
   return {
     rootDir: ROOT_DIR,

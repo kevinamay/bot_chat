@@ -1,35 +1,57 @@
-# WhatsApp Auto-Reply Bot
+# WhatsApp Auto-Reply Bot — CV. Asia Plastik
 
-Bot balasan otomatis WhatsApp berbasis **Node.js + Baileys** yang tetap bisa dipakai berbarengan dengan aplikasi WhatsApp di HP kamu.
+Bot balasan otomatis & katalog produk WhatsApp berbasis **Node.js (ESM) + Baileys v7** yang berjalan berdampingan dengan aplikasi WhatsApp di HP admin.
 
 ## Fitur Utama
-- **1x balasan per hari** per nomor pengirim (reset otomatis jam `00:00 WIB`).
-- **Auto-pause saat admin membalas:** begitu kamu/admin membalas manual dari HP, bot otomatis diam untuk nomor itu sampai besok.
-- **Tahan restart:** status harian tersimpan di `data/daily-state.json`, jadi kalau laptop/bot di-restart di hari yang sama, tidak akan mengirim balasan dobel.
-- **2 pesan otomatis sesuai jadwal (`Asia/Jakarta` / WIB):**
-  - Jam kerja (default: **Senin–Sabtu, 08:00–17:00 WIB**)
-  - Di luar jam kerja & hari Minggu
-- **Jeda natural 2–3.5 detik** dengan status *"sedang mengetik..."* sebelum mengirim pesan.
-- **Hanya chat pribadi:** otomatis mengabaikan Grup WA, Status/Broadcast, Channel, dan chat ke diri sendiri.
+- **Alur 2 Tahap Otomatis (Pesan Awal → Menu Interaktif):**
+  1. **Tahap 1:** Saat pelanggan chat pertama kali di hari itu, bot menampilkan status *"sedang mengetik..."* (jeda natural 2–3,5 detik) lalu mengirim pesan sambutan singkat sesuai jadwal jam kerja / luar jam kerja.
+  2. **Tahap 2:** Jika admin asli **belum membalas** setelah jeda `MENU_DELAY_SECONDS` (default `120` detik / 2 menit), bot otomatis mengirim **Menu Interaktif CV. Asia Plastik** (sapaan nama profil WA + 3 tombol klik `Informasi Produk`, `Lokasi & Jam Buka`, `Hubungi CS`, lengkap dengan fallback angka). Jika admin membalas lebih cepat, timer menu langsung dibatalkan otomatis.
+- **Katalog 15 Kategori (81 Produk + Foto):** saat pelanggan membuka `Informasi Produk` lalu mengetik angka `1`–`15`, bot mengirim daftar lengkap spesifikasi produk beserta **seluruh foto produk** pada kategori tersebut (`MAX_PHOTOS_PER_CATEGORY=0` secara default).
+- **Info Resmi CV. Asia Plastik:** `Lokasi & Jam Buka` memuat 2 alamat resmi beserta 2 link Google Maps, dan `Hubungi CS` memuat nomor WhatsApp utama, WhatsApp Sales, telepon kantor, serta email resmi.
+- **1x Sambutan per Hari & Auto-Pause Admin:** reset otomatis jam `00:00 WIB` (`Asia/Jakarta`). Begitu admin asli membalas manual dari HP/WA Web, bot otomatis diam total untuk nomor tersebut sampai besok.
+- **Tahan Restart (Termasuk Timer Menu):** status harian dan jadwal jatuh tempo menu (`menuDueAt`) tersimpan di `data/daily-state.json`. Jika bot restart saat timer menu masih berjalan, sisa waktunya otomatis dipulihkan saat koneksi tersambung kembali.
+- **Hanya Chat Pribadi:** otomatis mengabaikan Grup WA, Status/Broadcast, Channel, dan chat ke diri sendiri (kecuali perintah uji coba `!testbot`).
 
 ## Cara Menjalankan di Windows
-1. Buka terminal (PowerShell / CMD) di folder proyek ini.
-2. Jalankan:
+1. Pastikan **Node.js `>= 20`** terpasang, lalu install dependensi:
+   ```powershell
+   npm install
+   ```
+2. Salin `.env.example` menjadi `.env` (jika belum ada) dan sesuaikan konfigurasi.
+3. Jalankan bot:
    ```powershell
    npm start
    ```
-3. **Scan QR Code** yang muncul di terminal (atau buka file `qr.png` yang otomatis dibuat di folder proyek ini):
-   - Buka WhatsApp di HP → ketuk titik tiga / Pengaturan → **Perangkat Tertaut** → **Tautkan Perangkat** → scan QR.
-4. Selesai! Setelah terhubung, sesi login tersimpan di folder `auth_info/` sehingga berikutnya cukup jalankan `npm start` tanpa scan ulang.
+4. **Scan QR Code** yang muncul di terminal (atau buka file `qr.png` yang otomatis dibuat di folder proyek ini):
+   - Di HP WhatsApp admin: ketuk titik tiga / Pengaturan → **Perangkat Tertaut** → **Tautkan Perangkat** → scan QR.
+5. Selesai! Sesi login tersimpan di `auth_info/` sehingga berikutnya cukup jalankan `npm start` tanpa scan ulang.
 
-## Cara Mengubah Pesan atau Jam Kerja
-Edit file `.env` (pakai Notepad/VS Code), lalu restart bot (`Ctrl + C` lalu `npm start`).
-- `WORK_HOURS_MESSAGE`: pesan saat jam kerja (gunakan `\n` untuk baris baru).
-- `AFTER_HOURS_MESSAGE`: pesan di luar jam kerja & hari Minggu.
-- `WORK_DAYS`, `WORK_START`, `WORK_END`: jadwal operasional.
-- `IGNORE_NUMBERS`: opsional, pisahkan dengan koma (misal `6281234567890,6289876543210`) jika ada nomor yang tidak mau dibalas bot.
+## Cara Uji Coba
+- **Tes Otomatis (Unit & Integrasi):**
+  ```powershell
+  npm test
+  ```
+- **Tes Mandiri Tanpa HP Kedua (`!testbot`):** buka chat **"Anda" (diri sendiri)** di HP yang tertaut lalu ketik **`!testbot`** — bot akan mengirim pesan sambutan awal lalu menampilkan menu interaktif 5 detik kemudian (kamu bisa lanjut ketuk tombol dan ketik `1`–`15`).
+- **Tes Koneksi Saat Startup:** jalankan `node index.js --self-test` untuk mengirim satu pesan menu uji coba ke chat diri sendiri saat bot tersambung.
+
+## Konfigurasi
+### 1. Environment Variables ([.env.example](.env.example) → `.env`)
+Edit `.env` lalu restart bot (`Ctrl + C` lalu `npm start`):
+- `TIMEZONE`: zona waktu penjadwalan (default `Asia/Jakarta`).
+- `WORK_DAYS`, `WORK_START`, `WORK_END`: jadwal jam operasional.
+- `REPLY_DELAY_MIN_MS`, `REPLY_DELAY_MAX_MS`: jeda natural mengetik sebelum membalas (ms).
+- `WORK_HOURS_MESSAGE` / `AFTER_HOURS_MESSAGE`: teks pesan awal saat jam kerja & di luar jam kerja (gunakan `\n` untuk baris baru).
+- `IGNORE_NUMBERS`: opsional, pisahkan dengan koma (format `628xxx`) untuk nomor yang tidak ingin dibalas bot.
+- `MENU_ENABLED`: `true` untuk mengaktifkan menu tombol interaktif, `false` untuk pesan teks saja.
+- `MENU_DELAY_SECONDS`: jeda (detik) sebelum menu interaktif dikirim otomatis jika admin belum membalas (default `120`).
+- `MAX_PHOTOS_PER_CATEGORY`: batas foto per kategori (default `0` = kirim semua foto; isi angka positif seperti `6` jika ingin membatasi).
+
+### 2. Menu & Katalog Produk
+- **[menu.json](menu.json):** atur nama bisnis, sapaan, teks tombol (`Informasi Produk`, `Lokasi & Jam Buka`, `Hubungi CS`), alamat, link Maps, dan nomor CS.
+- **[catalog.json](catalog.json):** atur daftar 15 kategori, spesifikasi produk, dan URL foto produk.
 
 ## Cara Pindah ke VPS 24 Jam (Linux + PM2)
+Gunakan [ecosystem.config.cjs](ecosystem.config.cjs) (`instances: 1` agar tidak terjadi konflik sesi WhatsApp `kode: 440`):
 ```bash
 npm install
 npm install -g pm2
@@ -37,3 +59,6 @@ pm2 start ecosystem.config.cjs
 pm2 save
 ```
 Untuk melihat QR code di VPS pertama kali, jalankan `pm2 logs wa-autoreply-bot`.
+
+## Standar Kode & Kontribusi
+Lihat [CODING_STANDARDS.md](CODING_STANDARDS.md) dan [CONTRIBUTING.md](CONTRIBUTING.md) sebelum mengubah kode atau mengirim perubahan ke repository.

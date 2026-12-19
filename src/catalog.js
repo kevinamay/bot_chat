@@ -56,7 +56,7 @@ export function formatProductSpecsLine(product) {
   return specs.join(' • ');
 }
 
-export function formatCategorySummaryMessage(catalog, category, maxPhotos = 6) {
+export function formatCategorySummaryMessage(catalog, category, maxPhotos = 0) {
   const lines = [
     `📦 *Kategori ${category.number}: ${category.name}*`,
     `Total tersedia *${category.products.length} produk* di kategori ini:\n`,
@@ -67,7 +67,8 @@ export function formatCategorySummaryMessage(catalog, category, maxPhotos = 6) {
     lines.push(`${idx + 1}. *${product.title}*${specs ? `\n   _${specs}_` : ''}`);
   });
 
-  const shownPhotos = Math.min(category.products.length, maxPhotos);
+  const limit = maxPhotos > 0 ? maxPhotos : category.products.length;
+  const shownPhotos = Math.min(category.products.length, limit);
   if (shownPhotos > 0) {
     if (category.products.length > shownPhotos) {
       lines.push(

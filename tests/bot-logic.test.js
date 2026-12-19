@@ -576,3 +576,42 @@ test('ketahanan restart: timer menu tertunda dipulihkan dari daily-state.json se
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('default MAX_PHOTOS_PER_CATEGORY=0 mengirim semua foto pada kategori besar (>6 produk)', async () => {
+  const { fixedTs, menuConfig, sentPayloads, scheduled, mockSock, handler, cleanup } =
+    createMenuTestHarness();
+
+  try {
+    assert.equal(menuConfig.maxPhotosPerCategory, 0);
+
+    // Tahap 1 -> Tahap 2 (menu) -> Informasi Produk -> Kategori 7 (Botol Minyak Goreng, 7 produk)
+    await handler(mockSock, {
+      key: { id: 'K1', remoteJid: '6286666666666@s.whatsapp.net', fromMe: false },
+      pushName: 'Rina',
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Halo' },
+    });
+    await scheduled[0].fn();
+    await handler(mockSock, {
+      key: { id: 'K2', remoteJid: '6286666666666@s.whatsapp.net', fromMe: false },
+      pushName: 'Rina',
+      messageTimestamp: fixedTs,
+      message: { conversation: '1' },
+    });
+
+    const beforeCategoryCount = sentPayloads.length;
+    await handler(mockSock, {
+      key: { id: 'K3', remoteJid: '6286666666666@s.whatsapp.net', fromMe: false },
+      pushName: 'Rina',
+      messageTimestamp: fixedTs,
+      message: { conversation: '7' },
+    });
+
+    const categoryPayloads = sentPayloads.slice(beforeCategoryCount);
+    const photoPayloads = categoryPayloads.filter((p) => Buffer.isBuffer(p.content.image));
+    assert.equal(photoPayloads.length, 7);
+    assert.match(categoryPayloads[0].content.text, /Mengirimkan \*7 foto produk\*/);
+  } finally {
+    cleanup();
+  }
+});
