@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { getInteractiveResponse } from '@whiskeysockets/baileys';
 import { matchCategorySelection } from './catalog.js';
+import { MENU_OPTION_ID, MENU_STAGE } from './constants.js';
 
 export function loadMenuConfig(menuFilePath) {
   if (!menuFilePath || !fs.existsSync(menuFilePath)) {
@@ -35,6 +36,30 @@ export function formatGreeting(menuConfig, displayName) {
     return menuConfig.greetingWithName.replace(/\{\{name\}\}/g, displayName);
   }
   return menuConfig.greetingFallback || 'Hai kak 👋';
+}
+
+/**
+ * Mengirim payload tombol interaktif dengan fallback otomatis ke teks bernomor jika ditolak server.
+ */
+export async function sendWithFallback(
+  sock,
+  jid,
+  { interactivePayload, fallbackTextPayload },
+  { contextLabel = 'menu', log } = {}
+) {
+  try {
+    return await sock.sendMessage(jid, interactivePayload);
+  } catch (err) {
+    if (interactivePayload !== fallbackTextPayload) {
+      if (typeof log === 'function') {
+        log(
+          `[MENU FALLBACK | ${contextLabel}] Gagal kirim tombol (${err?.message || err}), beralih ke teks bernomor.`
+        );
+      }
+      return await sock.sendMessage(jid, fallbackTextPayload);
+    }
+    throw err;
+  }
 }
 
 export function buildWelcomeMenuPayload(menuConfig, { inWorkHours, displayName = '' }) {
@@ -73,7 +98,7 @@ export function buildWelcomeMenuPayload(menuConfig, { inWorkHours, displayName =
   return { interactivePayload, fallbackTextPayload };
 }
 
-export function buildOptionReplyPayload(menuConfig, option) {
+export function buildOptionReplyPayload(menuConfig, option, { categoryCount = 0 } = {}) {
   const buttons = [];
   if (option.showBackButtons) {
     if (menuConfig.homeButton?.id && menuConfig.homeButton?.text) {
@@ -84,7 +109,7 @@ export function buildOptionReplyPayload(menuConfig, option) {
       });
     }
     const csOption = menuConfig.options.find(
-      (opt) => opt.id === 'menu_cs' && opt.id !== option.id
+      (opt) => opt.id === MENU_OPTION_ID.CS && opt.id !== option.id
     );
     if (csOption) {
       buttons.push({
@@ -102,12 +127,17 @@ export function buildOptionReplyPayload(menuConfig, option) {
     };
   }
 
+  const productsFooter =
+    categoryCount > 0
+      ? `Ketik angka 1–${categoryCount} untuk lihat produk & foto • 0 untuk Menu Utama`
+      : 'Ketik angka kategori untuk lihat produk & foto • 0 untuk Menu Utama';
+
   const interactivePayload = {
     interactive: {
       body: option.reply,
       footer:
-        option.entersStage === 'products'
-          ? 'Ketik angka 1–15 untuk lihat produk & foto • 0 untuk Menu Utama'
+        option.entersStage === MENU_STAGE.PRODUCTS
+          ? productsFooter
           : 'Ketuk tombol di bawah atau ketik 0 untuk Menu Utama',
       nativeFlow: {
         buttons,
@@ -122,12 +152,43 @@ export function buildOptionReplyPayload(menuConfig, option) {
   return { interactivePayload, fallbackTextPayload };
 }
 
+export function buildAfterCategoryPayload(menuConfig, catalog) {
+  const categoryCount = catalog?.categories?.length || 0;
+  const homeId = menuConfig?.homeButton?.id || MENU_OPTION_ID.HOME;
+  const homeText = menuConfig?.homeButton?.text || 'Menu Utama';
+  const csOption = menuConfig?.options?.find((opt) => opt.id === MENU_OPTION_ID.CS);
+
+  const buttons = [
+    { type: 'quick_reply', id: MENU_OPTION_ID.PRODUCTS, text: 'Daftar Kategori' },
+    { type: 'quick_reply', id: homeId, text: homeText },
+    { type: 'quick_reply', id: csOption?.id || MENU_OPTION_ID.CS, text: csOption?.text || 'Hubungi CS' },
+  ];
+
+  const rangeText = categoryCount > 0 ? `1–${categoryCount}` : 'kategori';
+  const body =
+    `✅ Foto produk selesai dikirim.\n\n` +
+    `Ketik angka *${rangeText}* jika ingin melihat kategori produk lain, atau tulis produk & jumlah yang dibutuhkan agar admin segera menyiapkan penawaran (RFQ) 🙏`;
+
+  return {
+    interactivePayload: {
+      interactive: {
+        body,
+        footer: `Ketik ${rangeText} untuk kategori lain • 0 untuk ${homeText}`,
+        nativeFlow: { buttons },
+      },
+    },
+    fallbackTextPayload: {
+      text: `${body}\n\n_(Ketik *0* untuk ${homeText} atau *Hubungi CS* untuk chat admin)_`,
+    },
+  };
+}
+
 /**
  * Mencocokkan klik tombol interaktif atau balasan teks/angka (fallback) ke opsi menu / kategori produk.
  */
 export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}) {
   if (!menuConfig || !menuConfig.enabled) return null;
-  const { stage = 'main', catalog = null } = options;
+  const { stage = MENU_STAGE.MAIN, catalog = null } = options;
 
   const interactiveRes = getInteractiveResponse(msg);
   const clickedId = (interactiveRes?.id || '').trim().toLowerCase();
@@ -158,8 +219,8 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
     }
   }
 
-  // 3) Jika sedang berada di stage "products" (daftar 15 kategori), angka 1-15 atau nama kategori memilih kategori produk!
-  if (stage === 'products' && catalog && normalizedText) {
+  // 3) Jika sedang berada di stage "products", angka kategori atau nama kategori memilih kategori produk
+  if (stage === MENU_STAGE.PRODUCTS && catalog && normalizedText) {
     const category = matchCategorySelection(catalog, normalizedText);
     if (category) {
       return { type: 'category', category, fromButton: false };
@@ -173,7 +234,7 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
       const aliases = (option.aliases || []).map((a) => a.toLowerCase());
       // Jika sedang di stage "products", jangan sampai angka 1/2/3 bentrok dengan kategori produk
       const effectiveAliases =
-        stage === 'products' ? aliases.filter((a) => !/^\d+$/.test(a)) : aliases;
+        stage === MENU_STAGE.PRODUCTS ? aliases.filter((a) => !/^\d+$/.test(a)) : aliases;
       if (normalizedText === optText || effectiveAliases.includes(normalizedText)) {
         return { type: 'option', option, fromButton: false };
       }

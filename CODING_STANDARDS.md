@@ -13,9 +13,11 @@ Setiap modul di `src/` harus memiliki satu tanggung jawab utama:
 - `src/schedule.js`: seluruh perhitungan tanggal, jam kerja, dan zona waktu (`Intl.DateTimeFormat` berdasarkan `config.timezone`, bukan waktu lokal OS).
 - `src/filter.js`: fungsi murni (*pure functions*) untuk validasi JID, normalisasi kontak (`@s.whatsapp.net` & `@lid`), deteksi *self-chat*, *stale message*, dan filter pesan nyata vs event protokol.
 - `src/state.js`: persistensi status harian (`data/daily-state.json`) dengan penulisan atomik (`tmp` → `rename`) dan reset harian otomatis jam `00:00`.
-- `src/menu.js`: seluruh pembuatan payload interaktif (`interactive.nativeFlow`) dan pencocokan klik tombol/teks menu.
+- `src/constants.js`: konstanta terpusat untuk status kontak (`CONTACT_STATUS`), stage menu (`MENU_STAGE`), dan ID opsi menu (`MENU_OPTION_ID`).
+- `src/menu.js`: seluruh pembuatan payload interaktif (`interactive.nativeFlow`), pengiriman dengan fallback teks (`sendWithFallback`), dan pencocokan klik tombol/teks menu.
 - `src/catalog.js`: pemuatan data katalog produk (`catalog.json`), pencarian kategori, pemformatan teks produk, dan unduh/cache gambar dengan batas ukuran & timeout.
-- `src/bot.js`: lifecycle koneksi Baileys dan orkestrasi handler pesan; injeksikan dependensi waktu/jaringan (`nowFn`, `sleepFn`, `fetchImageFn`, `setTimeoutFn`, `clearTimeoutFn`) agar tetap dapat diuji tanpa koneksi WhatsApp asli.
+- `src/message-handler.js`: orkestrasi alur pesan masuk/keluar, timer menu tertunda, katalog foto, dan self-test; injeksikan dependensi waktu/jaringan (`deps`) agar dapat diuji tanpa koneksi WhatsApp asli.
+- `src/bot.js`: lifecycle koneksi Baileys (QR, `creds.update`, reconnect, `shutdown`, dan startup `--self-test`).
 
 ## 3. Aturan Keamanan & Anti-Ban WhatsApp
 - **Larangan Data Sensitif di Git:** dilarang keras meng-commit `auth_info/`, `.env`, `data/`, `qr.png`, atau nomor telepon pribadi/pelanggan sungguhan (termasuk di file `tests/` — selalu gunakan nomor dummy seperti `6281111111111`).

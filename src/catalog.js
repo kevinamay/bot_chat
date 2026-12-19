@@ -96,31 +96,6 @@ export function formatProductPhotoCaption(category, product, index, totalShown) 
   return lines.join('\n');
 }
 
-export function buildAfterCategoryPayload(menuConfig, catalog) {
-  const buttons = [
-    { type: 'quick_reply', id: 'menu_produk', text: 'Daftar Kategori' },
-    { type: 'quick_reply', id: menuConfig?.homeButton?.id || 'menu_home', text: menuConfig?.homeButton?.text || 'Menu Utama' },
-    { type: 'quick_reply', id: 'menu_cs', text: 'Hubungi CS' },
-  ];
-
-  const body =
-    `✅ Foto produk selesai dikirim.\n\n` +
-    `Ketik angka *1–${catalog.categories.length}* jika ingin melihat kategori produk lain, atau tulis produk & jumlah yang dibutuhkan agar admin segera menyiapkan penawaran (RFQ) 🙏`;
-
-  return {
-    interactivePayload: {
-      interactive: {
-        body,
-        footer: `Ketik 1–${catalog.categories.length} untuk kategori lain • 0 untuk Menu Utama`,
-        nativeFlow: { buttons },
-      },
-    },
-    fallbackTextPayload: {
-      text: `${body}\n\n_(Ketik *0* untuk Menu Utama atau *Hubungi CS* untuk chat admin)_`,
-    },
-  };
-}
-
 export async function fetchProductImageBuffer(imageUrl, timeoutMs = 12000) {
   if (!imageUrl) return null;
   if (imageBufferCache.has(imageUrl)) {

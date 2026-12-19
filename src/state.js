@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getZonedParts } from './schedule.js';
+import { CONTACT_STATUS, MENU_STAGE } from './constants.js';
 
 /**
  * Menyimpan status harian (per YYYY-MM-DD sesuai timezone) secara persisten di JSON.
@@ -63,12 +64,15 @@ export class DailyStateStore {
     return this.data.contacts[contactKey] || null;
   }
 
-  markBotReplied(contactKey, mode, date = new Date(), options = {}) {
+  markBotReplied(
+    contactKey,
+    mode,
+    date = new Date(),
+    { menuStage = MENU_STAGE.MAIN, menuSent = false } = {}
+  ) {
     this._ensureToday(date);
-    const menuStage = typeof options === 'string' ? options : options.menuStage || 'main';
-    const menuSent = typeof options === 'object' ? Boolean(options.menuSent) : false;
     this.data.contacts[contactKey] = {
-      status: 'bot_replied',
+      status: CONTACT_STATUS.BOT_REPLIED,
       mode,
       menuStage,
       menuSent,
@@ -77,10 +81,10 @@ export class DailyStateStore {
     this._save();
   }
 
-  markMenuSent(contactKey, date = new Date(), menuStage = 'main') {
+  markMenuSent(contactKey, date = new Date(), menuStage = MENU_STAGE.MAIN) {
     this._ensureToday(date);
     const existing = this.data.contacts[contactKey];
-    if (!existing || existing.status === 'admin_paused') return;
+    if (!existing || existing.status === CONTACT_STATUS.ADMIN_PAUSED) return;
     existing.menuSent = true;
     existing.menuStage = menuStage;
     existing.updatedAt = date.toISOString();
@@ -90,7 +94,7 @@ export class DailyStateStore {
   setMenuStage(contactKey, menuStage, date = new Date()) {
     this._ensureToday(date);
     const existing = this.data.contacts[contactKey];
-    if (!existing || existing.status === 'admin_paused') return;
+    if (!existing || existing.status === CONTACT_STATUS.ADMIN_PAUSED) return;
     existing.menuStage = menuStage;
     existing.updatedAt = date.toISOString();
     this._save();
@@ -99,7 +103,7 @@ export class DailyStateStore {
   markAdminPaused(contactKey, date = new Date()) {
     this._ensureToday(date);
     this.data.contacts[contactKey] = {
-      status: 'admin_paused',
+      status: CONTACT_STATUS.ADMIN_PAUSED,
       updatedAt: date.toISOString(),
     };
     this._save();

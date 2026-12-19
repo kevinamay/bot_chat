@@ -7,7 +7,8 @@ import path from 'node:path';
 import { loadConfig } from '../src/config.js';
 import { getReplyForNow, isWithinWorkHours } from '../src/schedule.js';
 import { DailyStateStore } from '../src/state.js';
-import { createMessageHandler } from '../src/bot.js';
+import { createMessageHandler } from '../src/message-handler.js';
+import { CONTACT_STATUS, MENU_STAGE } from '../src/constants.js';
 import {
   extractContactInfo,
   isPrivateChatJid,
@@ -138,10 +139,12 @@ test('end-to-end handler: auto-reply 1x/hari, auto-pause admin, dan self-test !t
     const handler = createMessageHandler({
       config: { ...baseConfig, replyDelayMinMs: 0, replyDelayMaxMs: 0 },
       stateStore,
-      ownIds,
-      log: () => {},
-      nowFn: () => fixedNow,
-      sleepFn: async () => {},
+      runtime: { ownIds },
+      deps: {
+        log: () => {},
+        nowFn: () => fixedNow,
+        sleepFn: async () => {},
+      },
     });
 
     // 1) Pelanggan A chat ke admin -> bot balas 1x
@@ -195,45 +198,45 @@ test('end-to-end handler: auto-reply 1x/hari, auto-pause admin, dan self-test !t
   }
 });
 
-test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika admin belum balas -> katalog + foto -> auto-pause', async () => {
+function createMenuTestHarness(envOverrides = {}) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-menu-test-'));
   const statePath = path.join(tmpDir, 'daily-state.json');
+  const fixedNow = new Date('2026-12-17T09:00:00+07:00');
+  const fixedTs = Math.floor(fixedNow.getTime() / 1000);
+  const stateStore = new DailyStateStore(statePath, 'Asia/Jakarta');
 
-  try {
-    const fixedNow = new Date('2026-12-17T09:00:00+07:00');
-    const fixedTs = Math.floor(fixedNow.getTime() / 1000);
-    const stateStore = new DailyStateStore(statePath, 'Asia/Jakarta');
-    const menuConfig = loadConfig({
-      TIMEZONE: 'Asia/Jakarta',
-      WORK_DAYS: '1,2,3,4,5,6',
-      WORK_START: '08:00',
-      WORK_END: '17:00',
-      WORK_HOURS_MESSAGE:
-        'Halo! Terima kasih sudah menghubungi kami.\\nMohon tunggu sesaat lagi, admin akan membalas secepatnya 🙏',
-      MENU_ENABLED: 'true',
-      MENU_DELAY_SECONDS: '120',
-      REPLY_DELAY_MIN_MS: '0',
-      REPLY_DELAY_MAX_MS: '0',
-    });
-    assert.ok(menuConfig.menu, 'menu.json harus berhasil dimuat');
+  const menuConfig = loadConfig({
+    TIMEZONE: 'Asia/Jakarta',
+    WORK_DAYS: '1,2,3,4,5,6',
+    WORK_START: '08:00',
+    WORK_END: '17:00',
+    WORK_HOURS_MESSAGE:
+      'Halo! Terima kasih sudah menghubungi kami.\\nMohon tunggu sesaat lagi, admin akan membalas secepatnya 🙏',
+    MENU_ENABLED: 'true',
+    MENU_DELAY_SECONDS: '120',
+    REPLY_DELAY_MIN_MS: '0',
+    REPLY_DELAY_MAX_MS: '0',
+    ...envOverrides,
+  });
 
-    const ownIds = new Set(['6281111111111@s.whatsapp.net', '6281111111111']);
-    const sentPayloads = [];
-    const scheduled = [];
+  const ownIds = new Set(['6281111111111@s.whatsapp.net', '6281111111111']);
+  const sentPayloads = [];
+  const scheduled = [];
 
-    const mockSock = {
-      async sendPresenceUpdate() {},
-      async sendMessage(jid, content) {
-        const id = `BOT-${sentPayloads.length + 1}`;
-        sentPayloads.push({ id, jid, content });
-        return { key: { id } };
-      },
-    };
+  const mockSock = {
+    async sendPresenceUpdate() {},
+    async sendMessage(jid, content) {
+      const id = `BOT-${sentPayloads.length + 1}`;
+      sentPayloads.push({ id, jid, content });
+      return { key: { id } };
+    },
+  };
 
-    const handler = createMessageHandler({
-      config: menuConfig,
-      stateStore,
-      ownIds,
+  const handler = createMessageHandler({
+    config: menuConfig,
+    stateStore,
+    runtime: { ownIds },
+    deps: {
       log: () => {},
       nowFn: () => fixedNow,
       sleepFn: async () => {},
@@ -246,7 +249,37 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       clearTimeoutFn: (entry) => {
         if (entry) entry.cleared = true;
       },
-    });
+    },
+  });
+
+  return {
+    fixedNow,
+    fixedTs,
+    stateStore,
+    menuConfig,
+    sentPayloads,
+    scheduled,
+    mockSock,
+    handler,
+    cleanup: () => fs.rmSync(tmpDir, { recursive: true, force: true }),
+  };
+}
+
+test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika admin belum balas -> katalog + foto -> auto-pause', async () => {
+  const {
+    fixedNow,
+    fixedTs,
+    stateStore,
+    menuConfig,
+    sentPayloads,
+    scheduled,
+    mockSock,
+    handler,
+    cleanup,
+  } = createMenuTestHarness();
+
+  try {
+    assert.ok(menuConfig.menu, 'menu.json harus berhasil dimuat');
 
     // 1) Pelanggan "Sarah" chat pertama kali -> keluar pesan sambutan singkat dulu (BELUM menu!)
     await handler(mockSock, {
@@ -298,7 +331,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
     assert.match(sentPayloads[2].content.interactive.body, /Informasi Produk — CV\. ASIA PLASTIK/);
     assert.equal(
       stateStore.getRecord('6282222222222@s.whatsapp.net', fixedNow)?.menuStage,
-      'products'
+      MENU_STAGE.PRODUCTS
     );
 
     // 5) Saat di stage "products", pelanggan ketik "3" (Box Lipat, 2 produk) -> kirim daftar + 2 foto + tombol lanjutan
@@ -352,6 +385,10 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: 'Halo kak Sarah, dengan admin di sini' },
     });
+    assert.equal(
+      stateStore.getRecord('6282222222222@s.whatsapp.net', fixedNow)?.status,
+      CONTACT_STATUS.ADMIN_PAUSED
+    );
     await handler(mockSock, {
       key: { id: 'U7', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
@@ -360,59 +397,15 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
     });
     assert.equal(sentPayloads.length, 10);
   } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    cleanup();
   }
 });
 
 test('timer menu batal otomatis jika admin keburu membalas sebelum jeda habis', async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-cancel-menu-test-'));
-  const statePath = path.join(tmpDir, 'daily-state.json');
+  const { fixedTs, sentPayloads, scheduled, mockSock, handler, cleanup } =
+    createMenuTestHarness();
 
   try {
-    const fixedNow = new Date('2026-12-17T09:00:00+07:00');
-    const fixedTs = Math.floor(fixedNow.getTime() / 1000);
-    const stateStore = new DailyStateStore(statePath, 'Asia/Jakarta');
-    const menuConfig = loadConfig({
-      TIMEZONE: 'Asia/Jakarta',
-      WORK_DAYS: '1,2,3,4,5,6',
-      WORK_START: '08:00',
-      WORK_END: '17:00',
-      MENU_ENABLED: 'true',
-      MENU_DELAY_SECONDS: '120',
-      REPLY_DELAY_MIN_MS: '0',
-      REPLY_DELAY_MAX_MS: '0',
-    });
-
-    const ownIds = new Set(['6281111111111@s.whatsapp.net', '6281111111111']);
-    const sentPayloads = [];
-    const scheduled = [];
-
-    const mockSock = {
-      async sendPresenceUpdate() {},
-      async sendMessage(jid, content) {
-        const id = `BOT-${sentPayloads.length + 1}`;
-        sentPayloads.push({ id, jid, content });
-        return { key: { id } };
-      },
-    };
-
-    const handler = createMessageHandler({
-      config: menuConfig,
-      stateStore,
-      ownIds,
-      log: () => {},
-      nowFn: () => fixedNow,
-      sleepFn: async () => {},
-      setTimeoutFn: (fn, ms) => {
-        const entry = { fn, ms, cleared: false };
-        scheduled.push(entry);
-        return entry;
-      },
-      clearTimeoutFn: (entry) => {
-        if (entry) entry.cleared = true;
-      },
-    });
-
     // 1) Pelanggan chat -> pesan awal terkirim & timer menu terjadwal
     await handler(mockSock, {
       key: { id: 'C1', remoteJid: '6283333333333@s.whatsapp.net', fromMe: false },
@@ -436,6 +429,6 @@ test('timer menu batal otomatis jika admin keburu membalas sebelum jeda habis', 
     await scheduled[0].fn();
     assert.equal(sentPayloads.length, 1);
   } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    cleanup();
   }
 });
