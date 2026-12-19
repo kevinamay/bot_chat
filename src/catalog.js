@@ -1,7 +1,5 @@
 import fs from 'node:fs';
 
-const imageBufferCache = new Map();
-
 export function loadCatalog(catalogFilePath) {
   if (!catalogFilePath || !fs.existsSync(catalogFilePath)) {
     return null;
@@ -20,7 +18,7 @@ export function loadCatalog(catalogFilePath) {
 }
 
 /**
- * Mencocokkan input pelanggan (angka 1-15 atau nama kategori) ke salah satu kategori katalog.
+ * Mencocokkan input pelanggan (angka 1-15 atau nama/slug kategori persis) ke salah satu kategori katalog.
  */
 export function matchCategorySelection(catalog, plainText = '') {
   if (!catalog || !Array.isArray(catalog.categories)) return null;
@@ -34,17 +32,13 @@ export function matchCategorySelection(catalog, plainText = '') {
     if (byNum) return byNum;
   }
 
-  // 2) Cocokkan berdasarkan nama kategori / slug
-  const byName = catalog.categories.find((c) => {
+  // 2) Cocokkan berdasarkan nama kategori atau slug persis (tanpa substring bebas)
+  const byExactName = catalog.categories.find((c) => {
     const nameLower = (c.name || '').toLowerCase();
     const idLower = (c.id || '').toLowerCase().replace(/-/g, ' ');
-    return (
-      normalized === nameLower ||
-      normalized === idLower ||
-      (normalized.length >= 4 && nameLower.includes(normalized))
-    );
+    return normalized === nameLower || normalized === idLower;
   });
-  return byName || null;
+  return byExactName || null;
 }
 
 export function formatProductSpecsLine(product) {
@@ -99,9 +93,6 @@ export function formatProductPhotoCaption(category, product, index, totalShown) 
 
 export async function fetchProductImageBuffer(imageUrl, timeoutMs = 12000) {
   if (!imageUrl) return null;
-  if (imageBufferCache.has(imageUrl)) {
-    return imageBufferCache.get(imageUrl);
-  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -111,14 +102,7 @@ export async function fetchProductImageBuffer(imageUrl, timeoutMs = 12000) {
       throw new Error(`HTTP ${res.status}`);
     }
     const arrayBuf = await res.arrayBuffer();
-    const buffer = Buffer.from(arrayBuf);
-    // Simpan di cache (batasi maks 100 entri agar hemat RAM)
-    if (imageBufferCache.size >= 100) {
-      const oldestKey = imageBufferCache.keys().next().value;
-      imageBufferCache.delete(oldestKey);
-    }
-    imageBufferCache.set(imageUrl, buffer);
-    return buffer;
+    return Buffer.from(arrayBuf);
   } finally {
     clearTimeout(timer);
   }

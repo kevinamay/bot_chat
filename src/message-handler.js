@@ -1,6 +1,5 @@
 import { getReplyForNow, getZonedParts } from './schedule.js';
 import {
-  buildAfterCategoryPayload,
   buildOptionReplyPayload,
   buildWelcomeMenuPayload,
   extractDisplayName,
@@ -233,16 +232,6 @@ export function createMessageHandler({
       }
     }
 
-    if (checkAdminPause && isAdminPaused(contact.contactKey)) {
-      return { sentPhotoCount, abortedByAdmin: true };
-    }
-
-    const afterPayloads = buildAfterCategoryPayload(config.menu, config.catalog);
-    const afterSent = await sendWithFallback(sock, contact.replyJid, afterPayloads, {
-      contextLabel: `after_${category.id}`,
-      log,
-    });
-    trackBotMessage(afterSent?.key?.id);
     return { sentPhotoCount, abortedByAdmin: false };
   }
 
@@ -264,12 +253,8 @@ export function createMessageHandler({
         label: `Kategori ${match.category.number}: ${match.category.name} (${sentPhotoCount} foto)`,
       };
     }
-    const categoryCount = config.catalog?.categories?.length || 0;
-    const payloads = buildOptionReplyPayload(config.menu, match.option, { categoryCount });
-    const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
-      contextLabel: match.option.id,
-      log,
-    });
+    const payload = buildOptionReplyPayload(match.option);
+    const sent = await ctx.sock.sendMessage(ctx.contact.replyJid, payload);
     trackBotMessage(sent?.key?.id);
     return {
       nextStage: match.option.entersStage || MENU_STAGE.MAIN,

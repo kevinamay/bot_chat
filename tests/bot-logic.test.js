@@ -312,7 +312,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       ['Informasi Produk', 'Lokasi & Jam Buka', 'Hubungi CS']
     );
 
-    // 4) Pelanggan klik tombol "Informasi Produk" -> masuk stage "products" (daftar 15 kategori)
+    // 4) Pelanggan klik tombol "Informasi Produk" -> masuk stage "products" (daftar 15 kategori, teks langsung tanpa tombol tambahan)
     await handler(mockSock, {
       key: { id: 'U3', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
@@ -328,26 +328,36 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       },
     });
     assert.equal(sentPayloads.length, 3);
-    assert.match(sentPayloads[2].content.interactive.body, /Informasi Produk — CV\. ASIA PLASTIK/);
+    assert.match(sentPayloads[2].content.text, /Informasi Produk — CV\. ASIA PLASTIK/);
     assert.equal(
       stateStore.getRecord('6282222222222@s.whatsapp.net', fixedNow)?.menuStage,
       MENU_STAGE.PRODUCTS
     );
 
-    // 5) Saat di stage "products", pelanggan ketik "3" (Box Lipat, 2 produk) -> kirim daftar + 2 foto + tombol lanjutan
+    // 4b) Substring parsial ("lipat") & alias ekstra ("harga", "cabang") tidak memicu menu/kategori
+    for (const ignoredText of ['lipat', 'harga', 'cabang', 'layanan']) {
+      await handler(mockSock, {
+        key: { id: `IGN-${ignoredText}`, remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+        pushName: 'Sarah',
+        messageTimestamp: fixedTs,
+        message: { conversation: ignoredText },
+      });
+    }
+    assert.equal(sentPayloads.length, 3);
+
+    // 5) Saat di stage "products", pelanggan ketik "3" (Box Lipat, 2 produk) -> kirim daftar + 2 foto (tanpa tombol ekstra)
     await handler(mockSock, {
       key: { id: 'U4', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
       messageTimestamp: fixedTs,
       message: { conversation: '3' },
     });
-    // 3 sebelumnya + 1 teks daftar + 2 foto produk + 1 tombol lanjutan = 7
-    assert.equal(sentPayloads.length, 7);
+    // 3 sebelumnya + 1 teks daftar + 2 foto produk = 6
+    assert.equal(sentPayloads.length, 6);
     assert.match(sentPayloads[3].content.text, /Kategori 3: Box Lipat/);
     assert.ok(Buffer.isBuffer(sentPayloads[4].content.image));
     assert.match(sentPayloads[4].content.caption, /BOX LIPAT/i);
     assert.ok(Buffer.isBuffer(sentPayloads[5].content.image));
-    assert.match(sentPayloads[6].content.interactive.body, /Foto produk selesai dikirim/);
 
     // 6) Pelanggan ketik "0" -> kembali ke Menu Utama, lalu "2" -> Lokasi & Maps, lalu "3" -> Hubungi CS
     await handler(mockSock, {
@@ -356,7 +366,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '0' },
     });
-    assert.equal(sentPayloads.length, 8);
+    assert.equal(sentPayloads.length, 7);
 
     await handler(mockSock, {
       key: { id: 'U6', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
@@ -364,10 +374,10 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '2' },
     });
-    assert.equal(sentPayloads.length, 9);
-    assert.match(sentPayloads[8].content.interactive.body, /Rungkut Industri III\/27A/);
-    assert.match(sentPayloads[8].content.interactive.body, /maps\.app\.goo\.gl\/TUfEKgp7Mpuw8ntN8/);
-    assert.match(sentPayloads[8].content.interactive.body, /maps\.app\.goo\.gl\/Fmfe9x2CxzNP7FJTA/);
+    assert.equal(sentPayloads.length, 8);
+    assert.match(sentPayloads[7].content.text, /Rungkut Industri III\/27A/);
+    assert.match(sentPayloads[7].content.text, /maps\.app\.goo\.gl\/TUfEKgp7Mpuw8ntN8/);
+    assert.match(sentPayloads[7].content.text, /maps\.app\.goo\.gl\/Fmfe9x2CxzNP7FJTA/);
 
     await handler(mockSock, {
       key: { id: 'U6b', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
@@ -375,9 +385,9 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '3' },
     });
-    assert.equal(sentPayloads.length, 10);
-    assert.match(sentPayloads[9].content.text, /62 811-322-9988/);
-    assert.match(sentPayloads[9].content.text, /62 851-4200-0027/);
+    assert.equal(sentPayloads.length, 9);
+    assert.match(sentPayloads[8].content.text, /62 811-322-9988/);
+    assert.match(sentPayloads[8].content.text, /62 851-4200-0027/);
 
     // 7) Admin asli membalas manual -> auto-pause, pelanggan ketik "1" pun bot diam total
     await handler(mockSock, {
@@ -395,7 +405,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '1' },
     });
-    assert.equal(sentPayloads.length, 10);
+    assert.equal(sentPayloads.length, 9);
   } finally {
     cleanup();
   }

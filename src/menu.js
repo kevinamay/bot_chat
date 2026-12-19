@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { getInteractiveResponse } from '@whiskeysockets/baileys';
 import { matchCategorySelection } from './catalog.js';
-import { MENU_OPTION_ID, MENU_STAGE } from './constants.js';
+import { MENU_STAGE } from './constants.js';
 
 export function loadMenuConfig(menuFilePath) {
   if (!menuFilePath || !fs.existsSync(menuFilePath)) {
@@ -98,89 +98,8 @@ export function buildWelcomeMenuPayload(menuConfig, { inWorkHours, displayName =
   return { interactivePayload, fallbackTextPayload };
 }
 
-export function buildOptionReplyPayload(menuConfig, option, { categoryCount = 0 } = {}) {
-  const buttons = [];
-  if (option.showBackButtons) {
-    if (menuConfig.homeButton?.id && menuConfig.homeButton?.text) {
-      buttons.push({
-        type: 'quick_reply',
-        id: menuConfig.homeButton.id,
-        text: menuConfig.homeButton.text,
-      });
-    }
-    const csOption = menuConfig.options.find(
-      (opt) => opt.id === MENU_OPTION_ID.CS && opt.id !== option.id
-    );
-    if (csOption) {
-      buttons.push({
-        type: 'quick_reply',
-        id: csOption.id,
-        text: csOption.text,
-      });
-    }
-  }
-
-  if (buttons.length === 0) {
-    return {
-      interactivePayload: { text: option.reply },
-      fallbackTextPayload: { text: option.reply },
-    };
-  }
-
-  const productsFooter =
-    categoryCount > 0
-      ? `Ketik angka 1–${categoryCount} untuk lihat produk & foto • 0 untuk Menu Utama`
-      : 'Ketik angka kategori untuk lihat produk & foto • 0 untuk Menu Utama';
-
-  const interactivePayload = {
-    interactive: {
-      body: option.reply,
-      footer:
-        option.entersStage === MENU_STAGE.PRODUCTS
-          ? productsFooter
-          : 'Ketuk tombol di bawah atau ketik 0 untuk Menu Utama',
-      nativeFlow: {
-        buttons,
-      },
-    },
-  };
-
-  const fallbackTextPayload = {
-    text: `${option.reply}\n\n_(Ketik *0* untuk kembali ke Menu Utama)_`,
-  };
-
-  return { interactivePayload, fallbackTextPayload };
-}
-
-export function buildAfterCategoryPayload(menuConfig, catalog) {
-  const categoryCount = catalog?.categories?.length || 0;
-  const homeId = menuConfig?.homeButton?.id || MENU_OPTION_ID.HOME;
-  const homeText = menuConfig?.homeButton?.text || 'Menu Utama';
-  const csOption = menuConfig?.options?.find((opt) => opt.id === MENU_OPTION_ID.CS);
-
-  const buttons = [
-    { type: 'quick_reply', id: MENU_OPTION_ID.PRODUCTS, text: 'Daftar Kategori' },
-    { type: 'quick_reply', id: homeId, text: homeText },
-    { type: 'quick_reply', id: csOption?.id || MENU_OPTION_ID.CS, text: csOption?.text || 'Hubungi CS' },
-  ];
-
-  const rangeText = categoryCount > 0 ? `1–${categoryCount}` : 'kategori';
-  const body =
-    `✅ Foto produk selesai dikirim.\n\n` +
-    `Ketik angka *${rangeText}* jika ingin melihat kategori produk lain, atau tulis produk & jumlah yang dibutuhkan agar admin segera menyiapkan penawaran (RFQ) 🙏`;
-
-  return {
-    interactivePayload: {
-      interactive: {
-        body,
-        footer: `Ketik ${rangeText} untuk kategori lain • 0 untuk ${homeText}`,
-        nativeFlow: { buttons },
-      },
-    },
-    fallbackTextPayload: {
-      text: `${body}\n\n_(Ketik *0* untuk ${homeText} atau *Hubungi CS* untuk chat admin)_`,
-    },
-  };
+export function buildOptionReplyPayload(option) {
+  return { text: option.reply };
 }
 
 /**
@@ -219,7 +138,7 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
     }
   }
 
-  // 3) Jika sedang berada di stage "products", angka kategori atau nama kategori memilih kategori produk
+  // 3) Jika sedang berada di stage "products", angka kategori atau nama kategori persis memilih kategori produk
   if (stage === MENU_STAGE.PRODUCTS && catalog && normalizedText) {
     const category = matchCategorySelection(catalog, normalizedText);
     if (category) {

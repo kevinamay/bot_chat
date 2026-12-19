@@ -15,7 +15,7 @@ Setiap modul di `src/` harus memiliki satu tanggung jawab utama:
 - `src/state.js`: persistensi status harian (`data/daily-state.json`) dengan penulisan atomik (`tmp` → `rename`) dan reset harian otomatis jam `00:00`.
 - `src/constants.js`: konstanta terpusat untuk status kontak (`CONTACT_STATUS`), stage menu (`MENU_STAGE`), dan ID opsi menu (`MENU_OPTION_ID`).
 - `src/menu.js`: seluruh pembuatan payload interaktif (`interactive.nativeFlow`), pengiriman dengan fallback teks (`sendWithFallback`), dan pencocokan klik tombol/teks menu.
-- `src/catalog.js`: pemuatan data katalog produk (`catalog.json`), pencarian kategori, pemformatan teks produk, dan unduh/cache gambar dengan batas ukuran & timeout.
+- `src/catalog.js`: pemuatan data katalog produk (`catalog.json`), pencarian kategori, pemformatan teks produk, dan unduh gambar dengan timeout eksplisit.
 - `src/message-handler.js`: orkestrasi alur pesan masuk/keluar, timer menu tertunda, katalog foto, dan self-test; injeksikan dependensi waktu/jaringan (`deps`) agar dapat diuji tanpa koneksi WhatsApp asli.
 - `src/bot.js`: lifecycle koneksi Baileys (QR, `creds.update`, reconnect, `shutdown`, dan startup `--self-test`).
 
@@ -29,7 +29,7 @@ Setiap modul di `src/` harus memiliki satu tanggung jawab utama:
 ## 4. Konsistensi Data, Penamaan, & Error Handling
 - **Single Source of Truth:** jadwal operasional, teks menu, daftar kategori, dan ID opsi tidak boleh saling bertentangan antara `.env.example`, `menu.json`, `catalog.json`, dan kode. Hindari duplikasi *magic string* lintas file.
 - **Fallback Aman:** pengiriman pesan interaktif (`interactive.nativeFlow`) wajib memiliki fallback ke pesan teks bernomor bila gagal, dan kegagalan unduh satu foto produk tidak boleh menghentikan alur atau menjatuhkan proses bot.
-- **Network Safety:** setiap `fetch()` eksternal wajib memakai `AbortController` dengan timeout eksplisit dan batas kapasitas cache memori.
+- **Network Safety:** setiap `fetch()` eksternal wajib memakai `AbortController` dengan timeout eksplisit.
 - **Penamaan & Gaya:**
   - `camelCase` untuk fungsi dan variabel, `PascalCase` untuk class, `UPPER_SNAKE_CASE` untuk konstanta dan env var.
   - Gunakan 2 spasi indentasi, tanda kutip tunggal (`'`), dan titik koma (`;`).
