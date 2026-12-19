@@ -68,14 +68,29 @@ export class DailyStateStore {
     contactKey,
     mode,
     date = new Date(),
-    { menuStage = MENU_STAGE.MAIN, menuSent = false } = {}
+    {
+      menuStage = MENU_STAGE.MAIN,
+      menuSent = false,
+      menuDueAt = null,
+      replyJid = '',
+      displayName = '',
+      phoneNumber = '',
+    } = {}
   ) {
     this._ensureToday(date);
+    const existing = this.data.contacts[contactKey];
+    // Jangan pernah menimpa status admin_paused jika admin keburu membalas in-flight
+    if (existing?.status === CONTACT_STATUS.ADMIN_PAUSED) return;
+
     this.data.contacts[contactKey] = {
       status: CONTACT_STATUS.BOT_REPLIED,
       mode,
       menuStage,
       menuSent,
+      menuDueAt,
+      ...(replyJid ? { replyJid } : {}),
+      ...(displayName ? { displayName } : {}),
+      ...(phoneNumber ? { phoneNumber } : {}),
       updatedAt: date.toISOString(),
     };
     this._save();
@@ -86,9 +101,26 @@ export class DailyStateStore {
     const existing = this.data.contacts[contactKey];
     if (!existing || existing.status === CONTACT_STATUS.ADMIN_PAUSED) return;
     existing.menuSent = true;
+    existing.menuDueAt = null;
     existing.menuStage = menuStage;
     existing.updatedAt = date.toISOString();
     this._save();
+  }
+
+  getPendingMenuContacts(date = new Date()) {
+    this._ensureToday(date);
+    const pending = [];
+    for (const [contactKey, record] of Object.entries(this.data.contacts)) {
+      if (
+        record &&
+        record.status === CONTACT_STATUS.BOT_REPLIED &&
+        !record.menuSent &&
+        record.menuDueAt
+      ) {
+        pending.push({ contactKey, ...record });
+      }
+    }
+    return pending;
   }
 
   setMenuStage(contactKey, menuStage, date = new Date()) {
@@ -104,6 +136,7 @@ export class DailyStateStore {
     this._ensureToday(date);
     this.data.contacts[contactKey] = {
       status: CONTACT_STATUS.ADMIN_PAUSED,
+      menuDueAt: null,
       updatedAt: date.toISOString(),
     };
     this._save();

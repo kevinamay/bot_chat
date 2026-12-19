@@ -154,6 +154,9 @@ export async function startBot(config, options = {}) {
         const me = selfJid ? selfJid.split('@')[0] : 'terhubung';
         log(`BOT AKTIF & TERHUBUNG ke WhatsApp (${me})!`);
 
+        // Pulihkan timer menu tertunda dari daily-state.json jika bot sempat restart sebelum menu terkirim
+        handleSingleMessage.restorePendingMenuTimers(sock);
+
         if (sendSelfTestOnConnect && !didSendStartupSelfTest && selfJid) {
           didSendStartupSelfTest = true;
           await sendStartupSelfTest(sock, selfJid, me);

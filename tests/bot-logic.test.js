@@ -432,3 +432,147 @@ test('timer menu batal otomatis jika admin keburu membalas sebelum jeda habis', 
     cleanup();
   }
 });
+
+test('ketahanan restart: timer menu tertunda dipulihkan dari daily-state.json sesuai sisa waktu', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-restart-menu-test-'));
+  const statePath = path.join(tmpDir, 'daily-state.json');
+
+  try {
+    const startTime = new Date('2026-12-17T09:00:00+07:00');
+    const startTs = Math.floor(startTime.getTime() / 1000);
+    const restartTime = new Date('2026-12-17T09:00:50+07:00'); // 50 detik kemudian -> sisa 70 detik
+    const overdueTime = new Date('2026-12-17T09:05:00+07:00'); // lewat jadwal -> sisa 0 ms
+
+    const menuConfig = loadConfig({
+      TIMEZONE: 'Asia/Jakarta',
+      WORK_DAYS: '1,2,3,4,5,6',
+      WORK_START: '08:00',
+      WORK_END: '17:00',
+      MENU_ENABLED: 'true',
+      MENU_DELAY_SECONDS: '120',
+      REPLY_DELAY_MIN_MS: '0',
+      REPLY_DELAY_MAX_MS: '0',
+    });
+
+    const ownIds = new Set(['6281111111111@s.whatsapp.net', '6281111111111']);
+    const sentBeforeRestart = [];
+    const mockSock1 = {
+      async sendPresenceUpdate() {},
+      async sendMessage(jid, content) {
+        const id = `B1-${sentBeforeRestart.length + 1}`;
+        sentBeforeRestart.push({ id, jid, content });
+        return { key: { id } };
+      },
+    };
+
+    // --- Instance Bot #1 (sebelum restart) ---
+    const store1 = new DailyStateStore(statePath, 'Asia/Jakarta');
+    const handler1 = createMessageHandler({
+      config: menuConfig,
+      stateStore: store1,
+      runtime: { ownIds },
+      deps: {
+        log: () => {},
+        nowFn: () => startTime,
+        sleepFn: async () => {},
+        setTimeoutFn: (fn, ms) => ({ fn, ms }),
+        clearTimeoutFn: () => {},
+      },
+    });
+
+    // Pelanggan Dina & Eka chat di 09:00:00; admin keburu balas Eka sebelum bot restart
+    await handler1(mockSock1, {
+      key: { id: 'D1', remoteJid: '6284444444444@s.whatsapp.net', fromMe: false },
+      pushName: 'Dina',
+      messageTimestamp: startTs,
+      message: { conversation: 'Halo kak' },
+    });
+    await handler1(mockSock1, {
+      key: { id: 'E1', remoteJid: '6285555555555@s.whatsapp.net', fromMe: false },
+      pushName: 'Eka',
+      messageTimestamp: startTs,
+      message: { conversation: 'Halo' },
+    });
+    await handler1(mockSock1, {
+      key: { id: 'EA1', remoteJid: '6285555555555@s.whatsapp.net', fromMe: true },
+      messageTimestamp: startTs,
+      message: { conversation: 'Halo Eka, ada yang bisa dibantu?' },
+    });
+    assert.equal(sentBeforeRestart.length, 2);
+
+    // --- Simulasi Restart Bot #2 pada 09:00:50 (memori kosong, baca ulang daily-state.json) ---
+    const store2 = new DailyStateStore(statePath, 'Asia/Jakarta');
+    const sentAfterRestart = [];
+    const restoredTimers = [];
+    const mockSock2 = {
+      async sendPresenceUpdate() {},
+      async sendMessage(jid, content) {
+        const id = `B2-${sentAfterRestart.length + 1}`;
+        sentAfterRestart.push({ id, jid, content });
+        return { key: { id } };
+      },
+    };
+
+    const handler2 = createMessageHandler({
+      config: menuConfig,
+      stateStore: store2,
+      runtime: { ownIds },
+      deps: {
+        log: () => {},
+        nowFn: () => restartTime,
+        sleepFn: async () => {},
+        setTimeoutFn: (fn, ms) => {
+          const entry = { fn, ms };
+          restoredTimers.push(entry);
+          return entry;
+        },
+        clearTimeoutFn: () => {},
+      },
+    });
+
+    // Hanya Dina yang dipulihkan (Eka sudah admin_paused), dengan sisa tepat 70 detik (70_000 ms)
+    const count1 = handler2.restorePendingMenuTimers(mockSock2);
+    assert.equal(count1, 1);
+    assert.equal(restoredTimers.length, 1);
+    assert.equal(restoredTimers[0].ms, 70_000);
+
+    // Panggilan ulang (misal saat reconnect) harus idempotent -> tidak gandakan timer
+    const count2 = handler2.restorePendingMenuTimers(mockSock2);
+    assert.equal(count2, 0);
+    assert.equal(restoredTimers.length, 1);
+
+    // Simulasi jika restart terjadi LEWAT jadwal (09:05:00) -> sisa waktu jadi 0 ms (langsung kirim)
+    const store3 = new DailyStateStore(statePath, 'Asia/Jakarta');
+    const overdueTimers = [];
+    const handler3 = createMessageHandler({
+      config: menuConfig,
+      stateStore: store3,
+      runtime: { ownIds },
+      deps: {
+        log: () => {},
+        nowFn: () => overdueTime,
+        sleepFn: async () => {},
+        setTimeoutFn: (fn, ms) => {
+          const entry = { fn, ms };
+          overdueTimers.push(entry);
+          return entry;
+        },
+        clearTimeoutFn: () => {},
+      },
+    });
+    assert.equal(handler3.restorePendingMenuTimers(mockSock2), 1);
+    assert.equal(overdueTimers[0].ms, 0);
+
+    // Jalankan callback timer yang dipulihkan -> menu interaktif terkirim ke Dina & state jadi menuSent: true
+    await restoredTimers[0].fn();
+    assert.equal(sentAfterRestart.length, 1);
+    assert.equal(sentAfterRestart[0].jid, '6284444444444@s.whatsapp.net');
+    assert.match(sentAfterRestart[0].content.interactive.body, /Hai kak Dina 👋/);
+
+    const finalRecord = store2.getRecord('6284444444444@s.whatsapp.net', restartTime);
+    assert.equal(finalRecord?.menuSent, true);
+    assert.equal(finalRecord?.menuDueAt, null);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

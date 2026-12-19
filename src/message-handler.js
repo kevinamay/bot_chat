@@ -115,11 +115,14 @@ export function createMessageHandler({
     });
   }
 
-  function scheduleMenuFollowUp(fallbackSock, contact, displayName) {
+  function scheduleMenuFollowUp(fallbackSock, contact, displayName, delayMsOverride) {
     if (!config.menu) return;
     if (pendingMenuTimers.has(contact.contactKey)) return;
 
-    const delayMs = config.menuDelayMs ?? 120_000;
+    const delayMs =
+      typeof delayMsOverride === 'number'
+        ? Math.max(0, delayMsOverride)
+        : (config.menuDelayMs ?? 120_000);
     const timer = setTimeoutFn(async () => {
       pendingMenuTimers.delete(contact.contactKey);
       try {
@@ -158,6 +161,32 @@ export function createMessageHandler({
     }, delayMs);
 
     pendingMenuTimers.set(contact.contactKey, timer);
+  }
+
+  function restorePendingMenuTimers(sock) {
+    if (!config.menu) return 0;
+    const now = nowFn();
+    const pendingList = stateStore.getPendingMenuContacts(now);
+    let restoredCount = 0;
+
+    for (const item of pendingList) {
+      if (pendingMenuTimers.has(item.contactKey)) continue;
+      const dueMs = Date.parse(item.menuDueAt);
+      const remainingMs = Number.isFinite(dueMs) ? Math.max(0, dueMs - now.getTime()) : 0;
+      const contact = {
+        contactKey: item.contactKey,
+        replyJid: item.replyJid || item.contactKey,
+        phoneNumber: item.phoneNumber || '',
+      };
+
+      scheduleMenuFollowUp(sock, contact, item.displayName || '', remainingMs);
+      restoredCount++;
+      log(
+        `[AUTO-MENU RESTORE] Memulihkan timer menu untuk ${contact.phoneNumber || contact.contactKey} (sisa ${Math.ceil(remainingMs / 1000)}d)`
+      );
+    }
+
+    return restoredCount;
   }
 
   async function sendCategoryProductsWithPhotos(sock, contact, category, { checkAdminPause = true } = {}) {
@@ -322,7 +351,7 @@ export function createMessageHandler({
     }
   }
 
-  return async function handleSingleMessage(sock, msg) {
+  async function handleSingleMessage(sock, msg) {
     const rawJid = msg?.key?.remoteJid;
     if (!isPrivateChatJid(rawJid)) return;
 
@@ -414,9 +443,17 @@ export function createMessageHandler({
         // Tahap 1: Kirim pesan sambutan awal dulu ("Halo! Terima kasih sudah menghubungi kami...")
         const sent = await sock.sendMessage(contact.replyJid, { text: reply.text });
         trackBotMessage(sent?.key?.id);
-        stateStore.markBotReplied(contact.contactKey, reply.mode, nowFn(), {
+        const repliedAt = nowFn();
+        const menuDueAt = config.menu
+          ? new Date(repliedAt.getTime() + (config.menuDelayMs ?? 120_000)).toISOString()
+          : null;
+        stateStore.markBotReplied(contact.contactKey, reply.mode, repliedAt, {
           menuStage: MENU_STAGE.PENDING_MENU,
           menuSent: false,
+          menuDueAt,
+          replyJid: contact.replyJid,
+          displayName,
+          phoneNumber: contact.phoneNumber,
         });
         await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
 
@@ -425,12 +462,15 @@ export function createMessageHandler({
         );
 
         // Tahap 2: Jadwalkan menu interaktif otomatis jika admin belum membalas dalam X detik
-        if (config.menu) {
+        if (config.menu && !isAdminPaused(contact.contactKey)) {
           scheduleMenuFollowUp(sock, contact, displayName);
         }
       }
     } finally {
       inProgressContacts.delete(contact.contactKey);
     }
-  };
+  }
+
+  handleSingleMessage.restorePendingMenuTimers = restorePendingMenuTimers;
+  return handleSingleMessage;
 }
