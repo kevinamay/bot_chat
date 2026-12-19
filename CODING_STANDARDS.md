@@ -1,0 +1,39 @@
+# Coding Standards — `wa-autoreply-bot`
+
+Dokumen ini menetapkan standar penulisan kode yang berlaku untuk seluruh perubahan di repository `wa-autoreply-bot` (CV. Asia Plastik WhatsApp Auto-Reply Bot).
+
+## 1. Runtime & Modul
+- **Node.js ESM (`"type": "module"`):** gunakan `import` / `export` di seluruh file `.js`. Gunakan ekstensi `.cjs` hanya untuk konfigurasi yang membutuhkan CommonJS (seperti `ecosystem.config.cjs`).
+- **Node Built-in Prefix:** impor modul bawaan Node.js dengan prefix `node:` (mis. `import fs from 'node:fs'`, `import path from 'node:path'`).
+- **Minimum Node.js:** targetkan Node.js `>= 20` (sesuai kebutuhan `@whiskeysockets/baileys` v7).
+
+## 2. Pemisahan Tanggung Jawab (Module Boundaries)
+Setiap modul di `src/` harus memiliki satu tanggung jawab utama:
+- `src/config.js`: pembacaan, validasi, dan normalisasi environment variable (`.env`) serta pemuatan file JSON konfigurasi (`menu.json`, `catalog.json`). Tidak boleh ada `process.env` tersebar langsung di modul lain.
+- `src/schedule.js`: seluruh perhitungan tanggal, jam kerja, dan zona waktu (`Intl.DateTimeFormat` berdasarkan `config.timezone`, bukan waktu lokal OS).
+- `src/filter.js`: fungsi murni (*pure functions*) untuk validasi JID, normalisasi kontak (`@s.whatsapp.net` & `@lid`), deteksi *self-chat*, *stale message*, dan filter pesan nyata vs event protokol.
+- `src/state.js`: persistensi status harian (`data/daily-state.json`) dengan penulisan atomik (`tmp` → `rename`) dan reset harian otomatis jam `00:00`.
+- `src/menu.js`: seluruh pembuatan payload interaktif (`interactive.nativeFlow`) dan pencocokan klik tombol/teks menu.
+- `src/catalog.js`: pemuatan data katalog produk (`catalog.json`), pencarian kategori, pemformatan teks produk, dan unduh/cache gambar dengan batas ukuran & timeout.
+- `src/bot.js`: lifecycle koneksi Baileys dan orkestrasi handler pesan; injeksikan dependensi waktu/jaringan (`nowFn`, `sleepFn`, `fetchImageFn`, `setTimeoutFn`, `clearTimeoutFn`) agar tetap dapat diuji tanpa koneksi WhatsApp asli.
+
+## 3. Aturan Keamanan & Anti-Ban WhatsApp
+- **Larangan Data Sensitif di Git:** dilarang keras meng-commit `auth_info/`, `.env`, `data/`, `qr.png`, atau nomor telepon pribadi/pelanggan sungguhan (termasuk di file `tests/` — selalu gunakan nomor dummy seperti `6281111111111`).
+- **Prioritas Mutlak `admin_paused`:** begitu admin asli membalas manual (`fromMe = true` dan bukan echo pesan bot), status `admin_paused` **tidak boleh tertimpa** oleh balasan bot yang sedang berjalan, timer tertunda harus langsung dibatalkan, dan bot wajib diam total untuk kontak tersebut sampai `00:00`.
+- **Anti-Echo & Anti-Loop:** setiap pesan yang dikirim bot (`sock.sendMessage`) wajib dicatat ID-nya melalui `rememberBotMessage` agar echo `fromMe = true` tidak salah terdeteksi sebagai balasan admin.
+- **Anti-Spam & Rate Limiting:** selalu beri jeda natural sebelum membalas dan jeda antar pengiriman media (foto produk), serta batasi jumlah foto per kategori melalui konfigurasi.
+- **Hanya Chat Pribadi:** selalu abaikan grup (`@g.us`), status/broadcast (`@broadcast`), dan channel (`@newsletter`).
+
+## 4. Konsistensi Data, Penamaan, & Error Handling
+- **Single Source of Truth:** jadwal operasional, teks menu, daftar kategori, dan ID opsi tidak boleh saling bertentangan antara `.env.example`, `menu.json`, `catalog.json`, dan kode. Hindari duplikasi *magic string* lintas file.
+- **Fallback Aman:** pengiriman pesan interaktif (`interactive.nativeFlow`) wajib memiliki fallback ke pesan teks bernomor bila gagal, dan kegagalan unduh satu foto produk tidak boleh menghentikan alur atau menjatuhkan proses bot.
+- **Network Safety:** setiap `fetch()` eksternal wajib memakai `AbortController` dengan timeout eksplisit dan batas kapasitas cache memori.
+- **Penamaan & Gaya:**
+  - `camelCase` untuk fungsi dan variabel, `PascalCase` untuk class, `UPPER_SNAKE_CASE` untuk konstanta dan env var.
+  - Gunakan 2 spasi indentasi, tanda kutip tunggal (`'`), dan titik koma (`;`).
+  - Tulis komentar singkat dalam Bahasa Indonesia untuk menjelaskan *alasan* (*why*) aturan bisnis, bukan mengulang kode.
+
+## 5. Pengujian (Testing)
+- Setiap perubahan logika bisnis di `src/` wajib disertai unit/integration test di `tests/*.test.js` menggunakan `node:test` dan `node:assert/strict`.
+- Tes wajib berjalan cepat, deterministik, dan **offline** (tanpa menyentuh server WhatsApp atau jaringan eksternal) serta membersihkan folder sementara (`os.tmpdir()`) di blok `finally`.
+- Seluruh suite `npm test` wajib lulus 100% sebelum commit/push.
