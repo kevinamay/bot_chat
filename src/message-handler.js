@@ -232,6 +232,16 @@ export function createMessageHandler({
       }
     }
 
+    if (productsToPhoto.length > 0 && sentPhotoCount === 0) {
+      if (checkAdminPause && isAdminPaused(contact.contactKey)) {
+        return { sentPhotoCount, abortedByAdmin: true };
+      }
+      const fallbackNote = await sock.sendMessage(contact.replyJid, {
+        text: `⚠️ Maaf, foto produk untuk kategori *${category.name}* sedang gagal dimuat. Kamu bisa melihat fotonya langsung di katalog web: ${config.catalog.baseUrl}/products`,
+      });
+      trackBotMessage(fallbackNote?.key?.id);
+    }
+
     return { sentPhotoCount, abortedByAdmin: false };
   }
 
@@ -262,27 +272,48 @@ export function createMessageHandler({
     };
   }
 
-  async function runSelfTestReply(sock, contact, msg) {
-    const delayMs = randomDelayMs(config.replyDelayMinMs, config.replyDelayMaxMs);
-    await sock.sendPresenceUpdate('composing', contact.replyJid).catch(() => {});
-    await sleepFn(delayMs);
+  async function runSelfTestSequence(sock, contact, displayName, { initialDelayMs = 0, menuDelayMs = 5000 } = {}) {
+    if (initialDelayMs > 0) {
+      await sock.sendPresenceUpdate('composing', contact.replyJid).catch(() => {});
+      await sleepFn(initialDelayMs);
+    }
 
     const reply = getReplyForNow(config, nowFn());
-    const displayName = extractDisplayName(msg);
     const firstSent = await sock.sendMessage(contact.replyJid, {
       text: config.menu ? reply.text : `[TEST BOT | ${reply.mode}]\n${reply.text}`,
     });
     trackBotMessage(firstSent?.key?.id);
     await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
-    log(`[SELF-TEST | ${reply.mode}] Pesan awal terkirim ke diri sendiri (jeda ${delayMs}ms)`);
+    log(`[SELF-TEST | ${reply.mode}] Pesan awal terkirim ke diri sendiri.`);
 
     if (config.menu) {
-      // Pada uji coba mandiri (!testbot), tampilkan menu lanjutan setelah jeda singkat 5 detik
-      await sleepFn(5000);
+      // Pada uji coba mandiri, tampilkan menu lanjutan setelah jeda singkat lalu aktifkan selfMenuStage
+      if (menuDelayMs > 0) await sleepFn(menuDelayMs);
       const menuSent = await sendInteractiveMenu({ sock, contact, displayName, reply });
       trackBotMessage(menuSent?.key?.id);
       selfMenuStage = MENU_STAGE.MAIN;
       log(`[SELF-TEST | ${reply.mode}] Menu interaktif lanjutan terkirim ke diri sendiri.`);
+    }
+  }
+
+  async function runSelfTestReply(sock, contact, msg) {
+    const delayMs = randomDelayMs(config.replyDelayMinMs, config.replyDelayMaxMs);
+    await runSelfTestSequence(sock, contact, extractDisplayName(msg), {
+      initialDelayMs: delayMs,
+      menuDelayMs: 5000,
+    });
+  }
+
+  async function runStartupSelfTest(sock, selfJid, me) {
+    try {
+      await sleepFn(2000);
+      const contact = { contactKey: selfJid, replyJid: selfJid, phoneNumber: me };
+      await runSelfTestSequence(sock, contact, sock.user?.name || '', {
+        initialDelayMs: 0,
+        menuDelayMs: 3000,
+      });
+    } catch (err) {
+      log(`[SELF-TEST] Gagal mengirim pesan tes koneksi: ${err?.message || err}`);
     }
   }
 
@@ -299,7 +330,7 @@ export function createMessageHandler({
 
     if (!config.menu) return;
 
-    // Di chat diri sendiri: tombol selalu diterima; ketikan angka 1-15/0 diterima jika sedang di mode uji coba menu
+    // Di chat diri sendiri: klik tombol selalu diterima; ketikan angka (1-3 / 1-15 / 0) diterima saat mode uji coba aktif
     const activeSelfStage = selfMenuStage || MENU_STAGE.MAIN;
     const selfMatch = matchMenuSelection(
       config.menu,
@@ -307,10 +338,7 @@ export function createMessageHandler({
       selfMenuStage ? text : '',
       { stage: activeSelfStage, catalog: config.catalog }
     );
-    if (
-      selfMatch &&
-      (selfMatch.fromButton || selfMenuStage === MENU_STAGE.PRODUCTS || selfMatch.type === 'home')
-    ) {
+    if (selfMatch && (selfMatch.fromButton || Boolean(selfMenuStage))) {
       const reply = getReplyForNow(config, nowFn());
       const ctx = { sock, contact, displayName: extractDisplayName(msg), reply };
       const { nextStage, label } = await sendMenuSelectionReply(ctx, selfMatch, { isSelf: true });
@@ -457,5 +485,6 @@ export function createMessageHandler({
   }
 
   handleSingleMessage.restorePendingMenuTimers = restorePendingMenuTimers;
+  handleSingleMessage.runStartupSelfTest = runStartupSelfTest;
   return handleSingleMessage;
 }

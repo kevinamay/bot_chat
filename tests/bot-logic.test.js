@@ -21,22 +21,22 @@ const baseConfig = loadConfig({
   TIMEZONE: 'Asia/Jakarta',
   WORK_DAYS: '1,2,3,4,5,6',
   WORK_START: '08:00',
-  WORK_END: '17:00',
+  WORK_END: '16:30',
   WORK_HOURS_MESSAGE: 'Pesan jam kerja',
   AFTER_HOURS_MESSAGE: 'Pesan luar jam kerja',
   MENU_ENABLED: 'false',
 });
 
-test('jadwal jam kerja: Senin-Sabtu 08:00-17:00 WIB, Minggu libur', () => {
+test('jadwal jam kerja: Senin-Sabtu 08:00-16:30 WIB, Minggu libur', () => {
   // 2026-12-14 adalah hari Senin
   assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-14T07:59:00+07:00')), false);
   assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-14T08:00:00+07:00')), true);
-  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-14T15:30:00+07:00')), true);
-  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-14T17:00:00+07:00')), false);
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-14T16:29:00+07:00')), true);
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-14T16:30:00+07:00')), false);
 
   // 2026-12-19 adalah hari Sabtu
-  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-19T16:59:00+07:00')), true);
-  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-19T17:00:00+07:00')), false);
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-19T16:29:00+07:00')), true);
+  assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-19T16:30:00+07:00')), false);
 
   // 2026-12-20 adalah hari Minggu (dianggap di luar jam kerja)
   assert.equal(isWithinWorkHours(baseConfig, new Date('2026-12-20T10:00:00+07:00')), false);
@@ -209,7 +209,7 @@ function createMenuTestHarness(envOverrides = {}) {
     TIMEZONE: 'Asia/Jakarta',
     WORK_DAYS: '1,2,3,4,5,6',
     WORK_START: '08:00',
-    WORK_END: '17:00',
+    WORK_END: '16:30',
     WORK_HOURS_MESSAGE:
       'Halo! Terima kasih sudah menghubungi kami.\\nMohon tunggu sesaat lagi, admin akan membalas secepatnya 🙏',
     MENU_ENABLED: 'true',
@@ -621,6 +621,120 @@ test('default MAX_PHOTOS_PER_CATEGORY=0 mengirim semua foto pada kategori besar 
     const photoPayloads = categoryPayloads.filter((p) => Buffer.isBuffer(p.content.image));
     assert.equal(photoPayloads.length, 7);
     assert.match(categoryPayloads[0].content.text, /Mengirimkan \*7 foto produk\*/);
+  } finally {
+    cleanup();
+  }
+});
+
+test('edge-case: sinkronisasi nama kategori, race condition admin_paused, --self-test 2 tahap, dan fallback foto gagal', async () => {
+  const { fixedNow, fixedTs, stateStore, menuConfig, sentPayloads, scheduled, mockSock, handler, cleanup } =
+    createMenuTestHarness();
+
+  try {
+    // 1) Semua 15 nama kategori dari catalog.json muncul persis di menu.json
+    const produkOption = menuConfig.menu.options.find((o) => o.id === 'menu_produk');
+    for (const cat of menuConfig.catalog.categories) {
+      assert.ok(
+        produkOption.reply.includes(cat.name),
+        `Nama kategori "${cat.name}" harus sinkron antara menu.json dan catalog.json`
+      );
+    }
+
+    // 2) --self-test menjalankan Tahap 1 -> Tahap 2, mengaktifkan selfMenuStage, dan ketikan "1" bekerja
+    await handler.runStartupSelfTest(mockSock, '6281111111111@s.whatsapp.net', '6281111111111');
+    assert.equal(sentPayloads.length, 2);
+    assert.match(sentPayloads[0].content.text, /Halo! Terima kasih sudah menghubungi kami/);
+    assert.match(sentPayloads[1].content.interactive.body, /Asia Plastik/);
+
+    await handler(mockSock, {
+      key: { id: 'SELF-1', remoteJid: '6281111111111@s.whatsapp.net', fromMe: true },
+      messageTimestamp: fixedTs,
+      message: { conversation: '1' },
+    });
+    assert.equal(sentPayloads.length, 3);
+    assert.match(sentPayloads[2].content.text, /Informasi Produk — CV\. ASIA PLASTIK/);
+
+    // 3) Race condition: admin membalas saat sendMessage Tahap 1 sedang in-flight -> admin_paused tidak tertimpa & timer batal
+    const raceCustomer = '6287777777777@s.whatsapp.net';
+    const raceSock = {
+      async sendPresenceUpdate() {},
+      async sendMessage(jid, content) {
+        // Simulasi admin membalas persis saat bot sedang mengirim pesan awal
+        if (jid === raceCustomer) {
+          await handler(raceSock, {
+            key: { id: 'ADM-INFLIGHT', remoteJid: raceCustomer, fromMe: true },
+            messageTimestamp: fixedTs,
+            message: { conversation: 'Halo, admin sudah masuk' },
+          });
+        }
+        return { key: { id: `RACE-${sentPayloads.length + 1}` } };
+      },
+    };
+    const scheduledBeforeRace = scheduled.length;
+    await handler(raceSock, {
+      key: { id: 'RC-1', remoteJid: raceCustomer, fromMe: false },
+      pushName: 'Tono',
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Halo' },
+    });
+    assert.equal(
+      stateStore.getRecord(raceCustomer, fixedNow)?.status,
+      CONTACT_STATUS.ADMIN_PAUSED
+    );
+    assert.equal(scheduled.length, scheduledBeforeRace);
+
+    // 4) Jika semua foto produk gagal diunduh -> kirim pesan fallback gagal muat foto
+    const failDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-fail-photo-'));
+    try {
+      const failStore = new DailyStateStore(path.join(failDir, 'state.json'), 'Asia/Jakarta');
+      const failSent = [];
+      const failSock = {
+        async sendPresenceUpdate() {},
+        async sendMessage(jid, content) {
+          failSent.push({ jid, content });
+          return { key: { id: `F-${failSent.length}` } };
+        },
+      };
+      const failTimers = [];
+      const failHandler = createMessageHandler({
+        config: menuConfig,
+        stateStore: failStore,
+        runtime: { ownIds: new Set(['6281111111111@s.whatsapp.net']) },
+        deps: {
+          log: () => {},
+          nowFn: () => fixedNow,
+          sleepFn: async () => {},
+          fetchImageFn: async () => {
+            throw new Error('network error');
+          },
+          setTimeoutFn: (fn) => {
+            failTimers.push(fn);
+            return fn;
+          },
+          clearTimeoutFn: () => {},
+        },
+      });
+
+      await failHandler(failSock, {
+        key: { id: 'FP1', remoteJid: '6288888888888@s.whatsapp.net', fromMe: false },
+        messageTimestamp: fixedTs,
+        message: { conversation: 'Halo' },
+      });
+      await failTimers[0]();
+      await failHandler(failSock, {
+        key: { id: 'FP2', remoteJid: '6288888888888@s.whatsapp.net', fromMe: false },
+        messageTimestamp: fixedTs,
+        message: { conversation: '1' },
+      });
+      await failHandler(failSock, {
+        key: { id: 'FP3', remoteJid: '6288888888888@s.whatsapp.net', fromMe: false },
+        messageTimestamp: fixedTs,
+        message: { conversation: 'Kosmetik' },
+      });
+      assert.match(failSent[failSent.length - 1].content.text, /foto produk.*gagal dimuat/i);
+    } finally {
+      fs.rmSync(failDir, { recursive: true, force: true });
+    }
   } finally {
     cleanup();
   }

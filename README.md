@@ -38,7 +38,7 @@ Bot balasan otomatis & katalog produk WhatsApp berbasis **Node.js (ESM) + Bailey
 ### 1. Environment Variables ([.env.example](.env.example) → `.env`)
 Edit `.env` lalu restart bot (`Ctrl + C` lalu `npm start`):
 - `TIMEZONE`: zona waktu penjadwalan (default `Asia/Jakarta`).
-- `WORK_DAYS`, `WORK_START`, `WORK_END`: jadwal jam operasional.
+- `WORK_DAYS`, `WORK_START`, `WORK_END`: jadwal jam operasional (default `Senin–Sabtu`, `08:00`–`16:30` WIB sesuai website resmi CV. Asia Plastik).
 - `REPLY_DELAY_MIN_MS`, `REPLY_DELAY_MAX_MS`: jeda natural mengetik sebelum membalas (ms).
 - `WORK_HOURS_MESSAGE` / `AFTER_HOURS_MESSAGE`: teks pesan awal saat jam kerja & di luar jam kerja (gunakan `\n` untuk baris baru).
 - `IGNORE_NUMBERS`: opsional, pisahkan dengan koma (format `628xxx`) untuk nomor yang tidak ingin dibalas bot.

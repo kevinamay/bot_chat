@@ -9,11 +9,9 @@ import {
 import pino from 'pino';
 import qrcodeTerminal from 'qrcode-terminal';
 import QRCode from 'qrcode';
-import { getReplyForNow } from './schedule.js';
 import { DailyStateStore } from './state.js';
-import { buildWelcomeMenuPayload, sendWithFallback } from './menu.js';
 import { normalizeJid } from './filter.js';
-import { createMessageHandler, logInfo, sleep } from './message-handler.js';
+import { createMessageHandler, logInfo } from './message-handler.js';
 
 export { createMessageHandler } from './message-handler.js';
 
@@ -80,37 +78,6 @@ export async function startBot(config, options = {}) {
     }
   }
 
-  async function sendStartupSelfTest(sock, selfJid, me) {
-    try {
-      await sleep(2000);
-      const reply = getReplyForNow(config, new Date());
-      let sent;
-      if (config.menu) {
-        const payloads = buildWelcomeMenuPayload(config.menu, {
-          inWorkHours: reply.inWorkHours,
-          displayName: sock.user?.name || '',
-        });
-        sent = await sendWithFallback(sock, selfJid, payloads, {
-          contextLabel: 'SELF-TEST',
-          log,
-        });
-      } else {
-        const testMsg =
-          `✅ *TEST KONEKSI BOT BERHASIL*\n` +
-          `Bot aktif di nomor *${me}*.\n` +
-          `Mode saat ini: *${reply.mode}*\n\n` +
-          `Contoh balasan otomatis yang akan terkirim ke pengirim baru:\n` +
-          `"${reply.text}"\n\n` +
-          `_(Tips: balas *!testbot* di chat ini kapan saja untuk mengetes respons bot tanpa perlu HP kedua.)_`;
-        sent = await sock.sendMessage(selfJid, { text: testMsg });
-      }
-      rememberBotMessage(sent?.key?.id);
-      log(`[SELF-TEST] Pesan menu uji coba terkirim ke ${me} (chat diri sendiri).`);
-    } catch (err) {
-      log(`[SELF-TEST] Gagal mengirim pesan tes koneksi: ${err?.message || err}`);
-    }
-  }
-
   async function connect() {
     if (isShuttingDown) return;
 
@@ -159,7 +126,7 @@ export async function startBot(config, options = {}) {
 
         if (sendSelfTestOnConnect && !didSendStartupSelfTest && selfJid) {
           didSendStartupSelfTest = true;
-          await sendStartupSelfTest(sock, selfJid, me);
+          await handleSingleMessage.runStartupSelfTest(sock, selfJid, me);
         }
       }
 

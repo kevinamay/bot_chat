@@ -93,9 +93,9 @@ export function loadConfig(env = process.env) {
     timezone: (env.TIMEZONE || 'Asia/Jakarta').trim(),
     workDays: parseDays(env.WORK_DAYS),
     workStart: (env.WORK_START || '08:00').trim(),
-    workEnd: (env.WORK_END || '17:00').trim(),
+    workEnd: (env.WORK_END || '16:30').trim(),
     workStartMinutes: parseTimeToMinutes(env.WORK_START, '08:00'),
-    workEndMinutes: parseTimeToMinutes(env.WORK_END, '17:00'),
+    workEndMinutes: parseTimeToMinutes(env.WORK_END, '16:30'),
     replyDelayMinMs,
     replyDelayMaxMs,
     workHoursMessage:
@@ -103,7 +103,7 @@ export function loadConfig(env = process.env) {
       'Halo! Terima kasih sudah menghubungi kami.\nMohon tunggu sesaat lagi, admin akan membalas secepatnya 🙏',
     afterHoursMessage:
       parseNewlines(env.AFTER_HOURS_MESSAGE) ||
-      'Halo! Terima kasih sudah menghubungi kami.\nSaat ini kami sedang di luar jam operasional (Senin–Sabtu, 08.00–17.00 WIB).\nPesan kamu sudah masuk dan akan segera dibalas admin saat jam kerja ya 🙏',
+      'Halo! Terima kasih sudah menghubungi kami.\nSaat ini kami sedang di luar jam operasional (Senin–Sabtu, 08.00–16.30 WIB).\nPesan kamu sudah masuk dan akan segera dibalas admin saat jam kerja ya 🙏',
     ignoreNumbers: parseIgnoreNumbers(env.IGNORE_NUMBERS),
     maxMessageAgeSeconds: 300,
   };
