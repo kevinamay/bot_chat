@@ -312,7 +312,9 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       ['Informasi Produk', 'Lokasi & Jam Buka', 'Hubungi CS']
     );
 
-    // 4) Pelanggan klik tombol "Informasi Produk" -> kirim 1 bubble ringkas dengan 2 tombol: Input Kategori + Menu Utama
+    // 4) Pelanggan klik tombol "Informasi Produk" -> kirim 2 bubble:
+    //    Bubble 1: teks 15 kategori + popup single_select (15 baris dalam 2 section)
+    //    Bubble 2: tombol terpisah "Menu Utama"
     await handler(mockSock, {
       key: { id: 'U3', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
@@ -327,37 +329,23 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
         },
       },
     });
-    assert.equal(sentPayloads.length, 3);
+    assert.equal(sentPayloads.length, 4);
     assert.match(sentPayloads[2].content.interactive.body, /Informasi Produk — CV\. ASIA PLASTIK/);
+    const pickerBtn = sentPayloads[2].content.interactive.nativeFlow.buttons[0];
+    assert.equal(pickerBtn.type, 'single_select');
+    assert.equal(pickerBtn.sections.length, 2);
+    assert.equal(pickerBtn.sections[0].rows.length, 8);
+    assert.equal(pickerBtn.sections[1].rows.length, 7);
+    assert.equal(pickerBtn.sections[0].rows[0].id, 'cat_pallet-industri');
+    assert.equal(pickerBtn.sections[1].rows[6].id, 'cat_perikanan-dan-kelautan');
     assert.deepEqual(
-      sentPayloads[2].content.interactive.nativeFlow.buttons.map((b) => ({ id: b.id, text: b.text })),
-      [
-        { id: 'menu_input_kategori', text: 'Input Kategori' },
-        { id: 'menu_home', text: 'Menu Utama' },
-      ]
+      sentPayloads[3].content.interactive.nativeFlow.buttons,
+      [{ type: 'quick_reply', id: 'menu_home', text: 'Menu Utama' }]
     );
     assert.equal(
       stateStore.getRecord('6282222222222@s.whatsapp.net', fixedNow)?.menuStage,
       MENU_STAGE.PRODUCTS
     );
-
-    // 4a) Pelanggan klik tombol "Input Kategori" -> bot kirim panduan input angka 1-15 & tetap di stage products
-    await handler(mockSock, {
-      key: { id: 'U3b', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
-      pushName: 'Sarah',
-      messageTimestamp: fixedTs,
-      message: {
-        interactiveResponseMessage: {
-          body: { text: 'Input Kategori' },
-          nativeFlowResponseMessage: {
-            name: 'quick_reply',
-            paramsJson: JSON.stringify({ id: 'menu_input_kategori' }),
-          },
-        },
-      },
-    });
-    assert.equal(sentPayloads.length, 4);
-    assert.match(sentPayloads[3].content.text, /INPUT KATEGORI PRODUK/i);
 
     // 4b) Substring parsial ("lipat") & alias ekstra ("harga", "cabang") tidak memicu menu/kategori
     for (const ignoredText of ['lipat', 'harga', 'cabang', 'layanan']) {
@@ -370,12 +358,20 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
     }
     assert.equal(sentPayloads.length, 4);
 
-    // 5) Pelanggan ketik angka "3" (Box Lipat) -> kirim daftar + 2 foto + KETIK 0 di foto terakhir
+    // 5) Pelanggan memilih "3. Box Lipat" dari popup single_select -> kirim daftar + 2 foto + KETIK 0 di foto terakhir
     await handler(mockSock, {
       key: { id: 'U4', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
       messageTimestamp: fixedTs,
-      message: { conversation: '3' },
+      message: {
+        interactiveResponseMessage: {
+          body: { text: '3. Box Lipat' },
+          nativeFlowResponseMessage: {
+            name: 'single_select',
+            paramsJson: JSON.stringify({ id: 'cat_box-lipat' }),
+          },
+        },
+      },
     });
     // 4 sebelumnya + 1 teks daftar + 2 foto produk = 7
     assert.equal(sentPayloads.length, 7);
@@ -678,7 +674,7 @@ test('edge-case: sinkronisasi nama kategori, race condition admin_paused, --self
       messageTimestamp: fixedTs,
       message: { conversation: '1' },
     });
-    assert.equal(sentPayloads.length, 3);
+    assert.equal(sentPayloads.length, 4);
     assert.match(sentPayloads[2].content.interactive.body, /Informasi Produk — CV\. ASIA PLASTIK/);
 
     // 3) Race condition: admin membalas saat sendMessage Tahap 1 sedang in-flight -> admin_paused tidak tertimpa & timer batal

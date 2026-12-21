@@ -103,49 +103,90 @@ export function buildOptionReplyPayload(option) {
 }
 
 /**
- * Membangun 1 bubble Informasi Produk dengan 2 tombol ringkas:
- * "Input Kategori" + "Menu Utama" (aman tampil di HP maupun WA Desktop/PC).
+ * Membangun 2 bubble untuk Informasi Produk:
+ * 1) Bubble teks 15 kategori + tombol popup single_select ("📋 Pilih Kategori") berisi 15 kategori
+ * 2) Bubble ringkas tombol quick_reply "Menu Utama" (dipisah karena WA melarang campur single_select + quick_reply)
  */
-export function buildProductsMenuPayload(menuConfig, option, catalog) {
-  const categoryCount = catalog?.categories?.length || 15;
+export function buildProductsMenuPayloads(menuConfig, option, catalog) {
+  const categories = catalog?.categories || [];
   const homeId = menuConfig?.homeButton?.id || MENU_OPTION_ID.HOME;
   const homeText = menuConfig?.homeButton?.text || 'Menu Utama';
 
-  const buttons = [
-    {
-      type: 'quick_reply',
-      id: MENU_OPTION_ID.INPUT_CATEGORY,
-      text: 'Input Kategori',
-    },
-    {
-      type: 'quick_reply',
-      id: homeId,
-      text: homeText,
-    },
-  ];
+  if (categories.length === 0) {
+    return {
+      pickerPayload: {
+        interactivePayload: { text: option.reply },
+        fallbackTextPayload: { text: option.reply },
+      },
+      homeButtonPayload: null,
+    };
+  }
 
-  return {
+  const toRow = (cat) => ({
+    header: `Kategori ${cat.number}`,
+    title: `${cat.number}. ${cat.name}`,
+    description: `${cat.products.length} produk`,
+    id: `${CATEGORY_BUTTON_PREFIX}${cat.id}`,
+  });
+
+  const sections = [];
+  const splitAt = 8;
+  const firstHalf = categories.slice(0, splitAt);
+  const secondHalf = categories.slice(splitAt);
+
+  if (firstHalf.length > 0) {
+    sections.push({
+      title: `Kategori ${firstHalf[0].number} – ${firstHalf[firstHalf.length - 1].number}`,
+      rows: firstHalf.map(toRow),
+    });
+  }
+  if (secondHalf.length > 0) {
+    sections.push({
+      title: `Kategori ${secondHalf[0].number} – ${secondHalf[secondHalf.length - 1].number}`,
+      rows: secondHalf.map(toRow),
+    });
+  }
+
+  const pickerPayload = {
     interactivePayload: {
       interactive: {
         body: option.reply,
-        nativeFlow: { buttons },
+        footer: `Pilih kategori dari menu atau ketik angka 1–${categories.length}`,
+        nativeFlow: {
+          buttons: [
+            {
+              type: 'single_select',
+              title: '📋 Pilih Kategori',
+              sections,
+            },
+          ],
+        },
       },
     },
     fallbackTextPayload: {
-      text: `${option.reply}\n\n_(Balas dengan angka *1–${categoryCount}* atau ketik *0* untuk ${homeText})_`,
+      text: `${option.reply}\n\n_(Balas dengan angka *1–${categories.length}* atau ketik *0* untuk ${homeText})_`,
     },
   };
-}
 
-export function buildInputCategoryPromptPayload(catalog) {
-  const categoryCount = catalog?.categories?.length || 15;
-  return {
-    text:
-      `🔢 *INPUT KATEGORI PRODUK (1 – ${categoryCount})*\n\n` +
-      `Silakan ketik *nomor kategori (1–${categoryCount})* pada kolom pesan di bawah ini lalu kirim 👇\n` +
-      `_(Contoh: ketik *1* untuk Pallet Industri, atau *3* untuk Box Lipat)_\n\n` +
-      `↩️ *KETIK 0* untuk kembali ke *Menu Utama*`,
+  const homeButtonPayload = {
+    interactivePayload: {
+      interactive: {
+        body: 'Ingin kembali ke menu awal?',
+        nativeFlow: {
+          buttons: [
+            {
+              type: 'quick_reply',
+              id: homeId,
+              text: homeText,
+            },
+          ],
+        },
+      },
+    },
+    fallbackTextPayload: null,
   };
+
+  return { pickerPayload, homeButtonPayload };
 }
 
 /**
@@ -157,7 +198,7 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
 
   const interactiveRes = getInteractiveResponse(msg);
   const clickedId = (interactiveRes?.id || '').trim().toLowerCase();
-  const clickedText = (interactiveRes?.text || '').trim().toLowerCase();
+  const clickedText = (interactiveRes?.text || interactiveRes?.title || '').trim().toLowerCase();
   const normalizedText = (plainText || '').trim().toLowerCase();
 
   // 1) Cek klik tombol / teks "Menu Utama" (berlaku di semua stage)
@@ -173,12 +214,8 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
     }
   }
 
-  // 2) Klik tombol interaktif selalu diprioritaskan di semua stage
+  // 2) Klik tombol interaktif / pilihan popup single_select selalu diprioritaskan di semua stage
   if (interactiveRes) {
-    if (clickedId === MENU_OPTION_ID.INPUT_CATEGORY || clickedText === 'input kategori') {
-      return { type: 'input_category', fromButton: true };
-    }
-
     for (const option of menuConfig.options) {
       const optId = (option.id || '').toLowerCase();
       const optText = (option.text || '').toLowerCase();
@@ -187,7 +224,7 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
       }
     }
 
-    // Cek klik tombol kategori produk (id: "cat_<category.id>")
+    // Cek pilihan kategori produk dari popup single_select (id: "cat_<category.id>")
     if (catalog && clickedId.startsWith(CATEGORY_BUTTON_PREFIX)) {
       const targetCatId = clickedId.slice(CATEGORY_BUTTON_PREFIX.length);
       const category = catalog.categories.find(
@@ -197,11 +234,6 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
         return { type: 'category', category, fromButton: true };
       }
     }
-  }
-
-  // 2b) Teks "input kategori" juga membuka prompt input kategori
-  if (normalizedText === 'input kategori') {
-    return { type: 'input_category', fromButton: false };
   }
 
   // 3) Jika sedang berada di stage "products", angka kategori atau nama kategori persis memilih kategori produk
