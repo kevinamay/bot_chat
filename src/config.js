@@ -77,6 +77,12 @@ export function loadConfig(env = process.env) {
   const catalog = menu ? loadCatalog(catalogFile) : null;
   const menuDelaySeconds = parsePositiveInt(env.MENU_DELAY_SECONDS, 120);
   const maxPhotosPerCategory = parsePositiveInt(env.MAX_PHOTOS_PER_CATEGORY, 0);
+  const firebaseEnabled = parseBoolean(env.FIREBASE_ENABLED, false);
+  const firebaseServiceAccountPath = env.FIREBASE_SERVICE_ACCOUNT_PATH
+    ? path.resolve(ROOT_DIR, env.FIREBASE_SERVICE_ACCOUNT_PATH)
+    : path.join(ROOT_DIR, 'firebase-service-account.json');
+  const firebaseServiceAccountJson = (env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  const firebaseChatCollection = (env.FIREBASE_CHAT_COLLECTION || 'wa_chat_logs').trim();
 
   return {
     rootDir: ROOT_DIR,
@@ -90,6 +96,10 @@ export function loadConfig(env = process.env) {
     catalogFile,
     catalog,
     maxPhotosPerCategory,
+    firebaseEnabled,
+    firebaseServiceAccountPath,
+    firebaseServiceAccountJson,
+    firebaseChatCollection,
     timezone: (env.TIMEZONE || 'Asia/Jakarta').trim(),
     workDays: parseDays(env.WORK_DAYS),
     workStart: (env.WORK_START || '08:00').trim(),

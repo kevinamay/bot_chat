@@ -1,3 +1,4 @@
+import { getInteractiveResponse } from '@whiskeysockets/baileys';
 import { getReplyForNow, getZonedParts } from './schedule.js';
 import {
   buildInputCategoryPromptPayload,
@@ -15,6 +16,7 @@ import {
   formatProductPhotoCaption,
 } from './catalog.js';
 import { CONTACT_STATUS, MENU_STAGE } from './constants.js';
+import { createNoopChatLogger } from './firebase-logger.js';
 import {
   extractContactInfo,
   isPrivateChatJid,
@@ -56,13 +58,37 @@ export function extractMessageText(msg) {
   );
 }
 
+function extractIncomingSummary(msg, plainText) {
+  const interactiveRes = getInteractiveResponse(msg);
+  if (interactiveRes) {
+    const label = interactiveRes.text || interactiveRes.title || interactiveRes.id || '[Tombol]';
+    return {
+      messageType: 'button_click',
+      text: label,
+      meta: interactiveRes.id ? { buttonId: interactiveRes.id } : undefined,
+    };
+  }
+  if (plainText) {
+    return { messageType: 'text', text: plainText };
+  }
+  return { messageType: 'media', text: '[Media]' };
+}
+
+function extractPayloadBodyText(payloads) {
+  return (
+    payloads?.interactivePayload?.interactive?.body ||
+    payloads?.fallbackTextPayload?.text ||
+    ''
+  );
+}
+
 /**
  * Membuat handler orkestrasi pesan masuk/keluar, timer menu tertunda, katalog foto, dan self-test.
  * @param {object} params
  * @param {object} params.config Konfigurasi bot dari loadConfig()
  * @param {object} params.stateStore Instance DailyStateStore
  * @param {object} [params.runtime] State runtime bersama (ownIds, Maps, getSocket, rememberBotMessage)
- * @param {object} [params.deps] Dependensi injectable untuk testing (log, nowFn, sleepFn, fetchImageFn, timer)
+ * @param {object} [params.deps] Dependensi injectable untuk testing (log, nowFn, sleepFn, fetchImageFn, timer, chatLogger)
  */
 export function createMessageHandler({
   config,
@@ -82,8 +108,13 @@ export function createMessageHandler({
   const fetchImageFn = deps.fetchImageFn || fetchProductImageBuffer;
   const setTimeoutFn = deps.setTimeoutFn || setTimeout;
   const clearTimeoutFn = deps.clearTimeoutFn || clearTimeout;
+  const chatLogger = deps.chatLogger || createNoopChatLogger();
 
   let selfMenuStage = null;
+
+  function recordChat(entry) {
+    Promise.resolve(chatLogger.logChat({ ...entry, timestamp: nowFn() })).catch(() => {});
+  }
 
   const trackBotMessage =
     runtime.rememberBotMessage ||
@@ -111,10 +142,11 @@ export function createMessageHandler({
       inWorkHours: ctx.reply.inWorkHours,
       displayName: ctx.displayName,
     });
-    return await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
+    const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
       contextLabel: ctx.reply.mode,
       log,
     });
+    return { sent, text: extractPayloadBodyText(payloads) };
   }
 
   function scheduleMenuFollowUp(fallbackSock, contact, displayName, delayMsOverride) {
@@ -147,10 +179,23 @@ export function createMessageHandler({
         }
 
         const reply = getReplyForNow(config, nowFn());
-        const sent = await sendInteractiveMenu({ sock, contact, displayName, reply });
+        const { sent, text } = await sendInteractiveMenu({ sock, contact, displayName, reply });
         trackBotMessage(sent?.key?.id);
         stateStore.markMenuSent(contact.contactKey, nowFn(), MENU_STAGE.MAIN);
         await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
+
+        recordChat({
+          contactKey: contact.contactKey,
+          phoneNumber: contact.phoneNumber,
+          displayName,
+          direction: 'outgoing',
+          senderRole: 'bot',
+          messageType: 'interactive',
+          eventType: 'auto_menu',
+          text,
+          waMessageId: sent?.key?.id || '',
+          meta: { mode: reply.mode },
+        });
 
         log(
           `[AUTO-MENU | ${reply.mode}] Admin belum membalas setelah ${config.menuDelaySeconds}d -> menu interaktif terkirim ke ${contact.phoneNumber || contact.contactKey}`
@@ -191,7 +236,12 @@ export function createMessageHandler({
     return restoredCount;
   }
 
-  async function sendCategoryProductsWithPhotos(sock, contact, category, { checkAdminPause = true } = {}) {
+  async function sendCategoryProductsWithPhotos(
+    sock,
+    contact,
+    category,
+    { checkAdminPause = true, displayName = '', logToDb = true } = {}
+  ) {
     const maxPhotos =
       config.maxPhotosPerCategory > 0
         ? config.maxPhotosPerCategory
@@ -224,6 +274,26 @@ export function createMessageHandler({
         trackBotMessage(imgSent?.key?.id);
         sentPhotoCount++;
 
+        if (logToDb) {
+          recordChat({
+            contactKey: contact.contactKey,
+            phoneNumber: contact.phoneNumber,
+            displayName,
+            direction: 'outgoing',
+            senderRole: 'bot',
+            messageType: 'image',
+            eventType: 'product_photo',
+            text: caption,
+            waMessageId: imgSent?.key?.id || '',
+            meta: {
+              categoryNumber: category.number,
+              categoryName: category.name,
+              productTitle: product.title,
+              imageUrl: product.imageUrl,
+            },
+          });
+        }
+
         if (i < productsToPhoto.length - 1) {
           await sleepFn(600);
         }
@@ -236,10 +306,25 @@ export function createMessageHandler({
       if (checkAdminPause && isAdminPaused(contact.contactKey)) {
         return { sentPhotoCount, abortedByAdmin: true };
       }
+      const fallbackText = `⚠️ Maaf, foto produk untuk kategori *${category.name}* sedang gagal dimuat. Kamu bisa melihat fotonya langsung di katalog web: ${config.catalog.baseUrl}/products`;
       const fallbackNote = await sock.sendMessage(contact.replyJid, {
-        text: `⚠️ Maaf, foto produk untuk kategori *${category.name}* sedang gagal dimuat. Kamu bisa melihat fotonya langsung di katalog web: ${config.catalog.baseUrl}/products`,
+        text: fallbackText,
       });
       trackBotMessage(fallbackNote?.key?.id);
+      if (logToDb) {
+        recordChat({
+          contactKey: contact.contactKey,
+          phoneNumber: contact.phoneNumber,
+          displayName,
+          direction: 'outgoing',
+          senderRole: 'bot',
+          messageType: 'text',
+          eventType: 'product_photo_fallback',
+          text: fallbackText,
+          waMessageId: fallbackNote?.key?.id || '',
+          meta: { categoryNumber: category.number, categoryName: category.name },
+        });
+      }
     }
 
     if (sentPhotoCount > 0 && config.menu) {
@@ -258,9 +343,26 @@ export function createMessageHandler({
   }
 
   async function sendMenuSelectionReply(ctx, match, { isSelf = false } = {}) {
+    function logBotReply(eventType, text, sent, meta) {
+      if (isSelf) return;
+      recordChat({
+        contactKey: ctx.contact.contactKey,
+        phoneNumber: ctx.contact.phoneNumber,
+        displayName: ctx.displayName,
+        direction: 'outgoing',
+        senderRole: 'bot',
+        messageType: 'interactive',
+        eventType,
+        text,
+        waMessageId: sent?.key?.id || '',
+        meta,
+      });
+    }
+
     if (match.type === 'home') {
-      const sent = await sendInteractiveMenu(ctx);
+      const { sent, text } = await sendInteractiveMenu(ctx);
       trackBotMessage(sent?.key?.id);
+      logBotReply('menu_reply', text, sent, { label: 'Menu Utama' });
       return { nextStage: MENU_STAGE.MAIN, label: 'Menu Utama' };
     }
     if (match.type === 'input_category') {
@@ -270,6 +372,9 @@ export function createMessageHandler({
         log,
       });
       trackBotMessage(sent?.key?.id);
+      logBotReply('menu_reply', extractPayloadBodyText(payloads), sent, {
+        label: 'Input Kategori',
+      });
       return { nextStage: MENU_STAGE.PRODUCTS, label: 'Input Kategori' };
     }
     if (match.type === 'rfq_submitted') {
@@ -279,6 +384,9 @@ export function createMessageHandler({
         log,
       });
       trackBotMessage(sent?.key?.id);
+      logBotReply('rfq_confirmation', extractPayloadBodyText(payloads), sent, {
+        label: 'Konfirmasi Form RFQ',
+      });
       return { nextStage: MENU_STAGE.MAIN, label: 'Konfirmasi Form RFQ' };
     }
     if (match.type === 'category') {
@@ -286,7 +394,7 @@ export function createMessageHandler({
         ctx.sock,
         ctx.contact,
         match.category,
-        { checkAdminPause: !isSelf }
+        { checkAdminPause: !isSelf, displayName: ctx.displayName, logToDb: !isSelf }
       );
       return {
         nextStage: MENU_STAGE.PRODUCTS,
@@ -300,6 +408,10 @@ export function createMessageHandler({
         log,
       });
       trackBotMessage(sent?.key?.id);
+      logBotReply('menu_reply', extractPayloadBodyText(payloads), sent, {
+        optionId: match.option.id,
+        label: match.option.text,
+      });
       return {
         nextStage: MENU_STAGE.PRODUCTS,
         label: match.option.text,
@@ -312,6 +424,10 @@ export function createMessageHandler({
       log,
     });
     trackBotMessage(sent?.key?.id);
+    logBotReply('menu_reply', extractPayloadBodyText(payloads), sent, {
+      optionId: match.option.id,
+      label: match.option.text,
+    });
 
     if (payloads.needsSeparateHomeButton && config.menu) {
       await sleepFn(300);
@@ -346,7 +462,7 @@ export function createMessageHandler({
     if (config.menu) {
       // Pada uji coba mandiri, tampilkan menu lanjutan setelah jeda singkat lalu aktifkan selfMenuStage
       if (menuDelayMs > 0) await sleepFn(menuDelayMs);
-      const menuSent = await sendInteractiveMenu({ sock, contact, displayName, reply });
+      const { sent: menuSent } = await sendInteractiveMenu({ sock, contact, displayName, reply });
       trackBotMessage(menuSent?.key?.id);
       selfMenuStage = MENU_STAGE.MAIN;
       log(`[SELF-TEST | ${reply.mode}] Menu interaktif lanjutan terkirim ke diri sendiri.`);
@@ -411,6 +527,19 @@ export function createMessageHandler({
     // Abaikan event protokol sistem yang bukan balasan manual admin
     if (!isUserChatMessage(msg)) return;
 
+    const adminText = extractMessageText(msg);
+    recordChat({
+      contactKey: contact.contactKey,
+      phoneNumber: contact.phoneNumber,
+      displayName: '',
+      direction: 'outgoing',
+      senderRole: 'admin',
+      messageType: adminText ? 'text' : 'media',
+      eventType: 'admin_reply',
+      text: adminText || '[Media]',
+      waMessageId: msgId || '',
+    });
+
     const existing = stateStore.getRecord(contact.contactKey, nowFn());
     const canceledTimer = cancelPendingMenuTimer(contact.contactKey);
     if (!existing || existing.status !== CONTACT_STATUS.ADMIN_PAUSED) {
@@ -449,6 +578,23 @@ export function createMessageHandler({
       return;
     }
 
+    const plainText = extractMessageText(msg);
+    const displayName = extractDisplayName(msg);
+    const incoming = extractIncomingSummary(msg, plainText);
+    // Catat seluruh pesan masuk pelanggan ke database (termasuk pesan lanjutan saat admin sudah membalas)
+    recordChat({
+      contactKey: contact.contactKey,
+      phoneNumber: contact.phoneNumber,
+      displayName,
+      direction: 'incoming',
+      senderRole: 'customer',
+      messageType: incoming.messageType,
+      eventType: 'customer_message',
+      text: incoming.text,
+      waMessageId: msg.key.id || '',
+      ...(incoming.meta ? { meta: incoming.meta } : {}),
+    });
+
     if (inProgressContacts.has(contact.contactKey)) {
       return;
     }
@@ -460,7 +606,6 @@ export function createMessageHandler({
     }
 
     const currentStage = existingRecord?.menuStage || MENU_STAGE.MAIN;
-    const plainText = extractMessageText(msg);
     // Hanya terima interaksi menu jika menu interaktif memang sudah dikirim ke kontak ini
     const menuMatch =
       config.menu && existingRecord?.menuSent
@@ -498,7 +643,6 @@ export function createMessageHandler({
       }
 
       const reply = getReplyForNow(config, nowFn());
-      const displayName = extractDisplayName(msg);
       const ctx = { sock, contact, displayName, reply };
 
       if (existingRecord && menuMatch) {
@@ -526,6 +670,19 @@ export function createMessageHandler({
           phoneNumber: contact.phoneNumber,
         });
         await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
+
+        recordChat({
+          contactKey: contact.contactKey,
+          phoneNumber: contact.phoneNumber,
+          displayName,
+          direction: 'outgoing',
+          senderRole: 'bot',
+          messageType: 'text',
+          eventType: 'welcome_reply',
+          text: reply.text,
+          waMessageId: sent?.key?.id || '',
+          meta: { mode: reply.mode },
+        });
 
         log(
           `[AUTO-REPLY | ${reply.mode}] Pesan awal terkirim ke ${contact.phoneNumber || contact.contactKey} (jeda ${delayMs}ms)${config.menu ? ` -> menu dijadwalkan ${config.menuDelaySeconds} detik lagi jika admin belum balas` : ''}`

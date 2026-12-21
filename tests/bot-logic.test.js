@@ -8,6 +8,7 @@ import { loadConfig } from '../src/config.js';
 import { getReplyForNow, isWithinWorkHours } from '../src/schedule.js';
 import { DailyStateStore } from '../src/state.js';
 import { createMessageHandler } from '../src/message-handler.js';
+import { createFirebaseChatLogger } from '../src/firebase-logger.js';
 import { CONTACT_STATUS, MENU_STAGE } from '../src/constants.js';
 import {
   extractContactInfo,
@@ -198,7 +199,7 @@ test('end-to-end handler: auto-reply 1x/hari, auto-pause admin, dan self-test !t
   }
 });
 
-function createMenuTestHarness(envOverrides = {}) {
+function createMenuTestHarness(envOverrides = {}, extraDeps = {}) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-menu-test-'));
   const statePath = path.join(tmpDir, 'daily-state.json');
   const fixedNow = new Date('2026-12-17T09:00:00+07:00');
@@ -249,6 +250,7 @@ function createMenuTestHarness(envOverrides = {}) {
       clearTimeoutFn: (entry) => {
         if (entry) entry.cleared = true;
       },
+      ...extraDeps,
     },
   });
 
@@ -803,6 +805,129 @@ test('edge-case: sinkronisasi nama kategori, race condition admin_paused, --self
     } finally {
       fs.rmSync(failDir, { recursive: true, force: true });
     }
+  } finally {
+    cleanup();
+  }
+});
+
+test('Firebase chat logger: catat seluruh chat masuk, balasan bot, balasan admin, dan aman saat nonaktif/file hilang', async () => {
+  // 1) Verifikasi degradasi aman saat FIREBASE_ENABLED=false atau file service account tidak ditemukan
+  const disabledLogger = createFirebaseChatLogger(
+    loadConfig({ FIREBASE_ENABLED: 'false' }),
+    { log: () => {} }
+  );
+  assert.equal(disabledLogger.enabled, false);
+
+  const missingKeyLogs = [];
+  const missingKeyLogger = createFirebaseChatLogger(
+    loadConfig({
+      FIREBASE_ENABLED: 'true',
+      FIREBASE_SERVICE_ACCOUNT_PATH: './tidak-ada-service-account.json',
+    }),
+    { log: (msg) => missingKeyLogs.push(msg) }
+  );
+  assert.equal(missingKeyLogger.enabled, false);
+  assert.ok(missingKeyLogs.some((m) => /belum ditemukan/i.test(m)));
+
+  // 2) Verifikasi pencatatan lengkap end-to-end dengan mock chatLogger (tanpa menyentuh jaringan)
+  const loggedChats = [];
+  const mockChatLogger = {
+    enabled: true,
+    async logChat(entry) {
+      loggedChats.push(entry);
+    },
+  };
+
+  const { fixedTs, scheduled, mockSock, handler, cleanup } = createMenuTestHarness(
+    {},
+    { chatLogger: mockChatLogger }
+  );
+
+  try {
+    const customerJid = '6281299998888@s.whatsapp.net';
+
+    // Pelanggan menyapa -> log incoming + bot welcome_reply
+    await handler(mockSock, {
+      key: { id: 'DB-1', remoteJid: customerJid, fromMe: false },
+      pushName: 'Nadia',
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Halo Asia Plastik' },
+    });
+
+    // Timer jatuh tempo -> log bot auto_menu
+    await scheduled[0].fn();
+
+    // Pelanggan klik tombol "Minta Penawaran (RFQ)" -> log incoming button_click + bot menu_reply
+    await handler(mockSock, {
+      key: { id: 'DB-2', remoteJid: customerJid, fromMe: false },
+      pushName: 'Nadia',
+      messageTimestamp: fixedTs,
+      message: {
+        interactiveResponseMessage: {
+          body: { text: 'Minta Penawaran (RFQ)' },
+          nativeFlowResponseMessage: {
+            name: 'quick_reply',
+            paramsJson: JSON.stringify({ id: 'menu_rfq' }),
+          },
+        },
+      },
+    });
+
+    // Pelanggan kirim form RFQ -> log incoming + bot rfq_confirmation
+    await handler(mockSock, {
+      key: { id: 'DB-3', remoteJid: customerJid, fromMe: false },
+      pushName: 'Nadia',
+      messageTimestamp: fixedTs,
+      message: {
+        conversation:
+          '- Nama & Nama Perusahaan: Nadia / PT Sejahtera\n- Email: nadia@sejahtera.co.id',
+      },
+    });
+
+    // Admin membalas manual -> log outgoing admin_reply
+    await handler(mockSock, {
+      key: { id: 'DB-ADM-1', remoteJid: customerJid, fromMe: true },
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Halo bu Nadia, penawaran sedang kami siapkan ya' },
+    });
+
+    // Pelanggan balas lagi saat status admin_paused -> tetap tercatat di database meski bot diam!
+    await handler(mockSock, {
+      key: { id: 'DB-4', remoteJid: customerJid, fromMe: false },
+      pushName: 'Nadia',
+      messageTimestamp: fixedTs,
+      message: { conversation: 'Baik terima kasih admin' },
+    });
+
+    // Self-test !testbot tidak boleh mengotori log chat pelanggan
+    await handler(mockSock, {
+      key: { id: 'DB-SELF', remoteJid: '6281111111111@s.whatsapp.net', fromMe: true },
+      messageTimestamp: fixedTs,
+      message: { conversation: '!testbot' },
+    });
+
+    assert.deepEqual(
+      loggedChats.map((c) => `${c.direction}:${c.senderRole}:${c.eventType}`),
+      [
+        'incoming:customer:customer_message',
+        'outgoing:bot:welcome_reply',
+        'outgoing:bot:auto_menu',
+        'incoming:customer:customer_message',
+        'outgoing:bot:menu_reply',
+        'incoming:customer:customer_message',
+        'outgoing:bot:rfq_confirmation',
+        'outgoing:admin:admin_reply',
+        'incoming:customer:customer_message',
+      ]
+    );
+    assert.equal(loggedChats[0].phoneNumber, '6281299998888');
+    assert.equal(loggedChats[0].displayName, 'Nadia');
+    assert.equal(loggedChats[0].text, 'Halo Asia Plastik');
+    assert.equal(loggedChats[3].messageType, 'button_click');
+    assert.equal(loggedChats[3].text, 'Minta Penawaran (RFQ)');
+    assert.equal(loggedChats[7].senderRole, 'admin');
+    assert.equal(loggedChats[7].text, 'Halo bu Nadia, penawaran sedang kami siapkan ya');
+    assert.equal(loggedChats[8].text, 'Baik terima kasih admin');
   } finally {
     cleanup();
   }

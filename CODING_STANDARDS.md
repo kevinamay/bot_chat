@@ -16,11 +16,12 @@ Setiap modul di `src/` harus memiliki satu tanggung jawab utama:
 - `src/constants.js`: konstanta terpusat untuk status kontak (`CONTACT_STATUS`), stage menu (`MENU_STAGE`), dan ID opsi menu (`MENU_OPTION_ID`).
 - `src/menu.js`: seluruh pembuatan payload interaktif (`interactive.nativeFlow`), pengiriman dengan fallback teks (`sendWithFallback`), dan pencocokan klik tombol/teks menu.
 - `src/catalog.js`: pemuatan data katalog produk (`catalog.json`), pencarian kategori, pemformatan teks produk, dan unduh gambar dengan timeout eksplisit.
-- `src/message-handler.js`: orkestrasi alur pesan masuk/keluar, timer menu tertunda, katalog foto, dan self-test; injeksikan dependensi waktu/jaringan (`deps`) agar dapat diuji tanpa koneksi WhatsApp asli.
+- `src/firebase-logger.js`: penyimpanan log seluruh chat masuk & balasan bot/admin ke Firebase Cloud Firestore secara *non-blocking* dan *fault-tolerant* (jatuh kembali ke *no-op logger* bila nonaktif atau file kredensial belum ada).
+- `src/message-handler.js`: orkestrasi alur pesan masuk/keluar, timer menu tertunda, katalog foto, pencatatan log chat, dan self-test; injeksikan dependensi waktu/jaringan (`deps`) agar dapat diuji tanpa koneksi WhatsApp asli.
 - `src/bot.js`: lifecycle koneksi Baileys (QR, `creds.update`, reconnect, `shutdown`, dan startup `--self-test`).
 
 ## 3. Aturan Keamanan & Anti-Ban WhatsApp
-- **Larangan Data Sensitif di Git:** dilarang keras meng-commit `auth_info/`, `.env`, `data/`, `qr.png`, atau nomor telepon pribadi/pelanggan sungguhan (termasuk di file `tests/` — selalu gunakan nomor dummy seperti `6281111111111`).
+- **Larangan Data Sensitif di Git:** dilarang keras meng-commit `auth_info/`, `.env`, `data/`, `qr.png`, `firebase-service-account.json` (kunci Firebase Admin SDK), atau nomor telepon pribadi/pelanggan sungguhan (termasuk di file `tests/` — selalu gunakan nomor dummy seperti `6281111111111`).
 - **Prioritas Mutlak `admin_paused`:** begitu admin asli membalas manual (`fromMe = true` dan bukan echo pesan bot), status `admin_paused` **tidak boleh tertimpa** oleh balasan bot yang sedang berjalan, timer tertunda harus langsung dibatalkan, dan bot wajib diam total untuk kontak tersebut sampai `00:00`.
 - **Anti-Echo & Anti-Loop:** setiap pesan yang dikirim bot (`sock.sendMessage`) wajib dicatat ID-nya melalui `rememberBotMessage` agar echo `fromMe = true` tidak salah terdeteksi sebagai balasan admin.
 - **Anti-Spam & Rate Limiting:** selalu beri jeda natural sebelum membalas dan jeda antar pengiriman media (foto produk), serta batasi jumlah foto per kategori melalui konfigurasi.

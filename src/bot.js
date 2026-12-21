@@ -11,6 +11,7 @@ import qrcodeTerminal from 'qrcode-terminal';
 import QRCode from 'qrcode';
 import { DailyStateStore } from './state.js';
 import { normalizeJid } from './filter.js';
+import { createFirebaseChatLogger } from './firebase-logger.js';
 import { createMessageHandler, logInfo } from './message-handler.js';
 
 export { createMessageHandler } from './message-handler.js';
@@ -39,6 +40,7 @@ export async function startBot(config, options = {}) {
   let didSendStartupSelfTest = false;
 
   const log = (message) => logInfo(config, message);
+  const chatLogger = createFirebaseChatLogger(config, { log });
 
   function rememberBotMessage(id) {
     if (!id) return;
@@ -61,7 +63,7 @@ export async function startBot(config, options = {}) {
       rememberBotMessage,
       getSocket: () => activeSocket,
     },
-    deps: { log },
+    deps: { log, chatLogger },
   });
 
   function updateOwnIds(user) {

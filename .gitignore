@@ -4,3 +4,5 @@ data/
 .env
 qr.png
 *.log
+firebase-service-account.json
+*firebase*adminsdk*.json

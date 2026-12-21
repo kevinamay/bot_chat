@@ -45,8 +45,18 @@ Edit `.env` lalu restart bot (`Ctrl + C` lalu `npm start`):
 - `MENU_ENABLED`: `true` untuk mengaktifkan menu tombol interaktif, `false` untuk pesan teks saja.
 - `MENU_DELAY_SECONDS`: jeda (detik) sebelum menu interaktif dikirim otomatis jika admin belum membalas (default `120`).
 - `MAX_PHOTOS_PER_CATEGORY`: batas foto per kategori (default `0` = kirim semua foto; isi angka positif seperti `6` jika ingin membatasi).
+- `FIREBASE_ENABLED`: `true` untuk mengaktifkan pencatatan seluruh chat masuk & balasan bot/admin ke Firebase Cloud Firestore (default `false`).
+- `FIREBASE_SERVICE_ACCOUNT_PATH`: path file JSON kunci Firebase Admin SDK (default `./firebase-service-account.json`, sudah di-`.gitignore`).
+- `FIREBASE_CHAT_COLLECTION`: nama collection Firestore untuk menyimpan log chat (default `wa_chat_logs`).
 
-### 2. Menu & Katalog Produk
+### 2. Penyimpanan Log Chat ke Firebase Firestore (Opsional)
+1. Buka **Firebase Console** → **Project Settings** → **Service Accounts** → klik **Generate new private key** untuk mengunduh file JSON.
+2. Simpan file JSON tersebut di folder proyek ini dengan nama `firebase-service-account.json` (aman, tidak akan ter-push ke GitHub).
+3. Pastikan **Cloud Firestore** sudah dibuat di Firebase Console.
+4. Ubah `FIREBASE_ENABLED=true` di `.env` lalu restart bot.
+5. Setiap pesan masuk pelanggan, balasan bot (sambutan awal, menu otomatis, balasan menu, foto produk, konfirmasi RFQ), dan balasan manual admin akan otomatis tersimpan di collection `wa_chat_logs` dengan field: `contactKey`, `phoneNumber`, `displayName`, `direction` (`incoming`/`outgoing`), `senderRole` (`customer`/`bot`/`admin`), `messageType`, `eventType`, `text`, `waMessageId`, `dateKey`, `createdAt`, `createdAtIso`, dan `meta`.
+
+### 3. Menu & Katalog Produk
 - **[menu.json](menu.json):** atur nama bisnis, sapaan, teks tombol (`Informasi Produk`, `Lokasi & Jam Buka`, `Minta Penawaran (RFQ)`), alamat, dan link Maps.
 - **[catalog.json](catalog.json):** atur daftar 15 kategori, spesifikasi produk, dan URL foto produk.
 
