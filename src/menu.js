@@ -108,6 +108,32 @@ function getHomeButtonSpec(menuConfig) {
 
 export function buildOptionReplyPayload(menuConfig, option) {
   const homeButton = getHomeButtonSpec(menuConfig);
+
+  // Jika opsi memiliki copyButton (cta_copy), WhatsApp melarang mencampur CTA & quick_reply dalam 1 bubble,
+  // sehingga bubble utama memakai cta_copy dan tombol Menu Utama dikirim di bubble terpisah di bawahnya.
+  if (option.copyButton?.code) {
+    return {
+      interactivePayload: {
+        interactive: {
+          body: option.reply,
+          nativeFlow: {
+            buttons: [
+              {
+                type: 'cta_copy',
+                text: option.copyButton.text || 'Salin Form',
+                code: option.copyButton.code,
+              },
+            ],
+          },
+        },
+      },
+      fallbackTextPayload: {
+        text: `${option.reply}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
+      },
+      needsSeparateHomeButton: true,
+    };
+  }
+
   return {
     interactivePayload: {
       interactive: {
@@ -118,6 +144,7 @@ export function buildOptionReplyPayload(menuConfig, option) {
     fallbackTextPayload: {
       text: `${option.reply}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
     },
+    needsSeparateHomeButton: false,
   };
 }
 

@@ -32,7 +32,11 @@
       "text": "Minta Penawaran (RFQ)",
       "aliases": ["3", "minta penawaran (rfq)", "minta penawaran", "penawaran", "rfq"],
       "entersStage": "main",
-      "reply": "Siap Kak, untuk mendapatkan penawaran harga terbaik dari CV. Asia Plastik, silakan balas chat ini dengan melengkapi data berikut ya:\n\n- Nama & Nama Perusahaan:\n- Email:\n- Alamat Lengkap:\n- Produk / Jenis Kemasan: (atau nomor kategori katalog)\n- Ukuran / Kapasitas & Warna:\n- Estimasi Jumlah Pesanan (Qty):\n- Kebutuhan Tambahan: (polos / cetak logo / custom mould)\n\nJika sudah ada contoh foto atau desain produk, boleh sekalian dikirim di sini. Tim sales/admin kami akan segera memproses penawaran harga untuk Anda. Terima kasih!"
+      "reply": "Siap Kak, untuk mendapatkan penawaran harga terbaik dari CV. Asia Plastik, silakan balas chat ini dengan melengkapi data berikut ya:\n\n- Nama & Nama Perusahaan:\n- Email:\n- Alamat Lengkap:\n- Produk / Jenis Kemasan: (atau nomor kategori katalog)\n- Ukuran / Kapasitas & Warna:\n- Estimasi Jumlah Pesanan (Qty):\n- Kebutuhan Tambahan: (polos / cetak logo / custom mould)\n\nJika sudah ada contoh foto atau desain produk, boleh sekalian dikirim di sini. Tim sales/admin kami akan segera memproses penawaran harga untuk Anda. Terima kasih!",
+      "copyButton": {
+        "text": "Salin Form RFQ",
+        "code": "- Nama & Nama Perusahaan: \n- Email: \n- Alamat Lengkap: \n- Produk / Jenis Kemasan: \n- Ukuran / Kapasitas & Warna: \n- Estimasi Jumlah Pesanan (Qty): \n- Kebutuhan Tambahan: "
+      }
     }
   ]
 }

@@ -421,11 +421,16 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '3' },
     });
-    assert.equal(sentPayloads.length, 10);
+    // 9 sebelumnya + 1 bubble RFQ (cta_copy) + 1 bubble tombol Menu Utama = 11
+    assert.equal(sentPayloads.length, 11);
     assert.match(sentPayloads[9].content.interactive.body, /Nama & Nama Perusahaan:/);
     assert.match(sentPayloads[9].content.interactive.body, /Estimasi Jumlah Pesanan \(Qty\):/);
+    const copyBtn = sentPayloads[9].content.interactive.nativeFlow.buttons[0];
+    assert.equal(copyBtn.type, 'cta_copy');
+    assert.equal(copyBtn.text, 'Salin Form RFQ');
+    assert.match(copyBtn.code, /- Nama & Nama Perusahaan:/);
     assert.deepEqual(
-      sentPayloads[9].content.interactive.nativeFlow.buttons,
+      sentPayloads[10].content.interactive.nativeFlow.buttons,
       [{ type: 'quick_reply', id: 'menu_home', text: 'Menu Utama' }]
     );
 
@@ -445,7 +450,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '1' },
     });
-    assert.equal(sentPayloads.length, 10);
+    assert.equal(sentPayloads.length, 11);
   } finally {
     cleanup();
   }

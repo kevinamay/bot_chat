@@ -302,6 +302,17 @@ export function createMessageHandler({
       log,
     });
     trackBotMessage(sent?.key?.id);
+
+    if (payloads.needsSeparateHomeButton && config.menu) {
+      await sleepFn(300);
+      const homePayloads = buildReturnHomeButtonPayload(config.menu);
+      const homeSent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, homePayloads, {
+        contextLabel: `after_${match.option.id}`,
+        log,
+      });
+      trackBotMessage(homeSent?.key?.id);
+    }
+
     return {
       nextStage: match.option.entersStage || MENU_STAGE.MAIN,
       label: match.option.text,
