@@ -1,6 +1,7 @@
 import { getReplyForNow, getZonedParts } from './schedule.js';
 import {
   buildInputCategoryPromptPayload,
+  buildLastProductPhotoPayload,
   buildOptionReplyPayload,
   buildProductsMenuPayload,
   buildWelcomeMenuPayload,
@@ -219,10 +220,20 @@ export function createMessageHandler({
         }
 
         const caption = formatProductPhotoCaption(category, product, i, productsToPhoto.length);
-        const imgSent = await sock.sendMessage(contact.replyJid, {
-          image: buffer,
-          caption,
-        });
+        const isLastPhoto = i === productsToPhoto.length - 1;
+        let imgSent;
+        if (isLastPhoto && config.menu) {
+          const lastPayloads = buildLastProductPhotoPayload(config.menu, buffer, caption);
+          imgSent = await sendWithFallback(sock, contact.replyJid, lastPayloads, {
+            contextLabel: `last_photo_${category.id}`,
+            log,
+          });
+        } else {
+          imgSent = await sock.sendMessage(contact.replyJid, {
+            image: buffer,
+            caption,
+          });
+        }
         trackBotMessage(imgSent?.key?.id);
         sentPhotoCount++;
 
@@ -254,10 +265,11 @@ export function createMessageHandler({
       return { nextStage: MENU_STAGE.MAIN, label: 'Menu Utama' };
     }
     if (match.type === 'input_category') {
-      const sent = await ctx.sock.sendMessage(
-        ctx.contact.replyJid,
-        buildInputCategoryPromptPayload(config.catalog)
-      );
+      const payloads = buildInputCategoryPromptPayload(config.menu, config.catalog);
+      const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
+        contextLabel: 'input_category',
+        log,
+      });
       trackBotMessage(sent?.key?.id);
       return { nextStage: MENU_STAGE.PRODUCTS, label: 'Input Kategori' };
     }
@@ -286,8 +298,11 @@ export function createMessageHandler({
       };
     }
 
-    const payload = buildOptionReplyPayload(match.option);
-    const sent = await ctx.sock.sendMessage(ctx.contact.replyJid, payload);
+    const payloads = buildOptionReplyPayload(config.menu, match.option);
+    const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
+      contextLabel: match.option.id,
+      log,
+    });
     trackBotMessage(sent?.key?.id);
     return {
       nextStage: match.option.entersStage || MENU_STAGE.MAIN,

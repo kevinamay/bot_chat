@@ -98,8 +98,27 @@ export function buildWelcomeMenuPayload(menuConfig, { inWorkHours, displayName =
   return { interactivePayload, fallbackTextPayload };
 }
 
-export function buildOptionReplyPayload(option) {
-  return { text: option.reply };
+function getHomeButtonSpec(menuConfig) {
+  return {
+    type: 'quick_reply',
+    id: menuConfig?.homeButton?.id || MENU_OPTION_ID.HOME,
+    text: menuConfig?.homeButton?.text || 'Menu Utama',
+  };
+}
+
+export function buildOptionReplyPayload(menuConfig, option) {
+  const homeButton = getHomeButtonSpec(menuConfig);
+  return {
+    interactivePayload: {
+      interactive: {
+        body: option.reply,
+        nativeFlow: { buttons: [homeButton] },
+      },
+    },
+    fallbackTextPayload: {
+      text: `${option.reply}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
+    },
+  };
 }
 
 /**
@@ -108,8 +127,7 @@ export function buildOptionReplyPayload(option) {
  */
 export function buildProductsMenuPayload(menuConfig, option, catalog) {
   const categoryCount = catalog?.categories?.length || 15;
-  const homeId = menuConfig?.homeButton?.id || MENU_OPTION_ID.HOME;
-  const homeText = menuConfig?.homeButton?.text || 'Menu Utama';
+  const homeButton = getHomeButtonSpec(menuConfig);
 
   const buttons = [
     {
@@ -117,11 +135,7 @@ export function buildProductsMenuPayload(menuConfig, option, catalog) {
       id: MENU_OPTION_ID.INPUT_CATEGORY,
       text: 'Input Kategori',
     },
-    {
-      type: 'quick_reply',
-      id: homeId,
-      text: homeText,
-    },
+    homeButton,
   ];
 
   return {
@@ -132,19 +146,46 @@ export function buildProductsMenuPayload(menuConfig, option, catalog) {
       },
     },
     fallbackTextPayload: {
-      text: `${option.reply}\n\n_(Balas dengan angka *1–${categoryCount}* atau ketik *0* untuk ${homeText})_`,
+      text: `${option.reply}\n\n_(Balas dengan angka *1–${categoryCount}* atau ketik *0* untuk ${homeButton.text})_`,
     },
   };
 }
 
-export function buildInputCategoryPromptPayload(catalog) {
+export function buildInputCategoryPromptPayload(menuConfig, catalog) {
   const categoryCount = catalog?.categories?.length || 15;
+  const homeButton = getHomeButtonSpec(menuConfig);
+  const body =
+    `🔢 *INPUT KATEGORI PRODUK (1 – ${categoryCount})*\n\n` +
+    `Silakan ketik *nomor kategori (1–${categoryCount})* pada kolom pesan di bawah ini lalu kirim 👇\n` +
+    `_(Contoh: ketik *1* untuk Pallet Industri, atau *3* untuk Box Lipat)_`;
+
   return {
-    text:
-      `🔢 *INPUT KATEGORI PRODUK (1 – ${categoryCount})*\n\n` +
-      `Silakan ketik *nomor kategori (1–${categoryCount})* pada kolom pesan di bawah ini lalu kirim 👇\n` +
-      `_(Contoh: ketik *1* untuk Pallet Industri, atau *3* untuk Box Lipat)_\n\n` +
-      `↩️ *KETIK 0* untuk kembali ke *Menu Utama*`,
+    interactivePayload: {
+      interactive: {
+        body,
+        nativeFlow: { buttons: [homeButton] },
+      },
+    },
+    fallbackTextPayload: {
+      text: `${body}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
+    },
+  };
+}
+
+export function buildLastProductPhotoPayload(menuConfig, imageBuffer, caption) {
+  const homeButton = getHomeButtonSpec(menuConfig);
+  return {
+    interactivePayload: {
+      interactive: {
+        header: { image: imageBuffer },
+        body: caption,
+        nativeFlow: { buttons: [homeButton] },
+      },
+    },
+    fallbackTextPayload: {
+      image: imageBuffer,
+      caption: `${caption}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
+    },
   };
 }
 
