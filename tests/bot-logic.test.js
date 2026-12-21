@@ -374,21 +374,21 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
     }
     assert.equal(sentPayloads.length, 4);
 
-    // 5) Pelanggan ketik angka "3" (Box Lipat) -> kirim daftar + foto 1 biasa + foto 2 (terakhir) dengan tombol "Menu Utama"
+    // 5) Pelanggan ketik angka "3" (Box Lipat) -> kirim daftar + 2 foto standar + bubble tombol "Menu Utama"
     await handler(mockSock, {
       key: { id: 'U4', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
       messageTimestamp: fixedTs,
       message: { conversation: '3' },
     });
-    // 4 sebelumnya + 1 teks daftar + 2 foto produk = 7
-    assert.equal(sentPayloads.length, 7);
+    // 4 sebelumnya + 1 teks daftar + 2 foto produk + 1 tombol Menu Utama = 8
+    assert.equal(sentPayloads.length, 8);
     assert.match(sentPayloads[4].content.text, /Kategori 3: Box Lipat/);
     assert.ok(Buffer.isBuffer(sentPayloads[5].content.image));
     assert.match(sentPayloads[5].content.caption, /BOX LIPAT/i);
-    assert.ok(Buffer.isBuffer(sentPayloads[6].content.interactive.header.image));
+    assert.ok(Buffer.isBuffer(sentPayloads[6].content.image));
     assert.deepEqual(
-      sentPayloads[6].content.interactive.nativeFlow.buttons,
+      sentPayloads[7].content.interactive.nativeFlow.buttons,
       [{ type: 'quick_reply', id: 'menu_home', text: 'Menu Utama' }]
     );
 
@@ -399,7 +399,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '0' },
     });
-    assert.equal(sentPayloads.length, 8);
+    assert.equal(sentPayloads.length, 9);
 
     await handler(mockSock, {
       key: { id: 'U6', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
@@ -407,12 +407,12 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '2' },
     });
-    assert.equal(sentPayloads.length, 9);
-    assert.match(sentPayloads[8].content.interactive.body, /Rungkut Industri III\/27A/);
-    assert.match(sentPayloads[8].content.interactive.body, /maps\.app\.goo\.gl\/TUfEKgp7Mpuw8ntN8/);
-    assert.match(sentPayloads[8].content.interactive.body, /maps\.app\.goo\.gl\/Fmfe9x2CxzNP7FJTA/);
+    assert.equal(sentPayloads.length, 10);
+    assert.match(sentPayloads[9].content.interactive.body, /Rungkut Industri III\/27A/);
+    assert.match(sentPayloads[9].content.interactive.body, /maps\.app\.goo\.gl\/TUfEKgp7Mpuw8ntN8/);
+    assert.match(sentPayloads[9].content.interactive.body, /maps\.app\.goo\.gl\/Fmfe9x2CxzNP7FJTA/);
     assert.deepEqual(
-      sentPayloads[8].content.interactive.nativeFlow.buttons,
+      sentPayloads[9].content.interactive.nativeFlow.buttons,
       [{ type: 'quick_reply', id: 'menu_home', text: 'Menu Utama' }]
     );
 
@@ -422,11 +422,11 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '3' },
     });
-    assert.equal(sentPayloads.length, 10);
-    assert.match(sentPayloads[9].content.interactive.body, /62 811-322-9988/);
-    assert.match(sentPayloads[9].content.interactive.body, /62 851-4200-0027/);
+    assert.equal(sentPayloads.length, 11);
+    assert.match(sentPayloads[10].content.interactive.body, /62 811-322-9988/);
+    assert.match(sentPayloads[10].content.interactive.body, /62 851-4200-0027/);
     assert.deepEqual(
-      sentPayloads[9].content.interactive.nativeFlow.buttons,
+      sentPayloads[10].content.interactive.nativeFlow.buttons,
       [{ type: 'quick_reply', id: 'menu_home', text: 'Menu Utama' }]
     );
 
@@ -446,7 +446,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '1' },
     });
-    assert.equal(sentPayloads.length, 10);
+    assert.equal(sentPayloads.length, 11);
   } finally {
     cleanup();
   }
@@ -659,9 +659,7 @@ test('default MAX_PHOTOS_PER_CATEGORY=0 mengirim semua foto pada kategori besar 
     });
 
     const categoryPayloads = sentPayloads.slice(beforeCategoryCount);
-    const photoPayloads = categoryPayloads.filter(
-      (p) => Buffer.isBuffer(p.content.image) || Buffer.isBuffer(p.content.interactive?.header?.image)
-    );
+    const photoPayloads = categoryPayloads.filter((p) => Buffer.isBuffer(p.content.image));
     assert.equal(photoPayloads.length, 7);
     assert.match(categoryPayloads[0].content.text, /Mengirimkan \*7 foto produk\*/);
   } finally {

@@ -172,19 +172,18 @@ export function buildInputCategoryPromptPayload(menuConfig, catalog) {
   };
 }
 
-export function buildLastProductPhotoPayload(menuConfig, imageBuffer, caption) {
+export function buildReturnHomeButtonPayload(menuConfig) {
   const homeButton = getHomeButtonSpec(menuConfig);
+  const body = 'Ingin kembali ke menu utama?';
   return {
     interactivePayload: {
       interactive: {
-        header: { image: imageBuffer },
-        body: caption,
+        body,
         nativeFlow: { buttons: [homeButton] },
       },
     },
     fallbackTextPayload: {
-      image: imageBuffer,
-      caption: `${caption}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
+      text: `_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
     },
   };
 }
