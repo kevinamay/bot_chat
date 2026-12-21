@@ -1,6 +1,7 @@
 import { getReplyForNow, getZonedParts } from './schedule.js';
 import {
   buildOptionReplyPayload,
+  buildProductsMenuPayloads,
   buildWelcomeMenuPayload,
   extractDisplayName,
   matchMenuSelection,
@@ -263,6 +264,36 @@ export function createMessageHandler({
         label: `Kategori ${match.category.number}: ${match.category.name} (${sentPhotoCount} foto)`,
       };
     }
+    if (match.option.entersStage === MENU_STAGE.PRODUCTS && config.catalog) {
+      const payloadsList = buildProductsMenuPayloads(config.menu, match.option, config.catalog);
+      for (let i = 0; i < payloadsList.length; i++) {
+        const item = payloadsList[i];
+        try {
+          const sent = await ctx.sock.sendMessage(ctx.contact.replyJid, item.interactivePayload);
+          trackBotMessage(sent?.key?.id);
+        } catch (err) {
+          if (item.fallbackTextPayload) {
+            log(
+              `[MENU FALLBACK | ${match.option.id}] Gagal kirim tombol kategori (${err?.message || err}), beralih ke teks bernomor.`
+            );
+            const fallbackSent = await ctx.sock.sendMessage(
+              ctx.contact.replyJid,
+              item.fallbackTextPayload
+            );
+            trackBotMessage(fallbackSent?.key?.id);
+          }
+          break;
+        }
+        if (i < payloadsList.length - 1) {
+          await sleepFn(300);
+        }
+      }
+      return {
+        nextStage: MENU_STAGE.PRODUCTS,
+        label: match.option.text,
+      };
+    }
+
     const payload = buildOptionReplyPayload(match.option);
     const sent = await ctx.sock.sendMessage(ctx.contact.replyJid, payload);
     trackBotMessage(sent?.key?.id);

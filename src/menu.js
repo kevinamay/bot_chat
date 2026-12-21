@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { getInteractiveResponse } from '@whiskeysockets/baileys';
 import { matchCategorySelection } from './catalog.js';
-import { MENU_STAGE } from './constants.js';
+import { CATEGORY_BUTTON_PREFIX, MENU_OPTION_ID, MENU_STAGE } from './constants.js';
 
 export function loadMenuConfig(menuFilePath) {
   if (!menuFilePath || !fs.existsSync(menuFilePath)) {
@@ -102,6 +102,82 @@ export function buildOptionReplyPayload(option) {
   return { text: option.reply };
 }
 
+const CATEGORY_SHORT_LABELS = Object.freeze({
+  'blok-lalu-lintas': 'Blok Lalu Lintas',
+  'beragam-kemasan-pet': 'Kemasan PET',
+  'jerigen-chemical-hdpe': 'Jerigen Chemical',
+  'kaleng-pail-plastik': 'Kaleng & Pail',
+  'perikanan-dan-kelautan': 'Perikanan & Kelautan',
+});
+
+function formatCategoryButtonText(category) {
+  const shortName = CATEGORY_SHORT_LABELS[category.id] || category.name;
+  return `${category.number}. ${shortName}`.slice(0, 25);
+}
+
+/**
+ * Membangun pesan tombol quick_reply kategori produk (dipecah maks 8 tombol per bubble
+ * agar mematuhi batas WhatsApp MAX_QUICK_REPLY_BUTTONS = 10).
+ */
+export function buildProductsMenuPayloads(menuConfig, option, catalog) {
+  const categories = catalog?.categories || [];
+  if (categories.length === 0) {
+    return [{ interactivePayload: { text: option.reply }, fallbackTextPayload: { text: option.reply } }];
+  }
+
+  const maxPerBubble = 8;
+  const chunks = [];
+  for (let i = 0; i < categories.length; i += maxPerBubble) {
+    chunks.push(categories.slice(i, i + maxPerBubble));
+  }
+
+  const homeId = menuConfig?.homeButton?.id || MENU_OPTION_ID.HOME;
+  const homeText = menuConfig?.homeButton?.text || 'Menu Utama';
+
+  return chunks.map((chunk, chunkIdx) => {
+    const isFirst = chunkIdx === 0;
+    const isLast = chunkIdx === chunks.length - 1;
+    const firstNum = chunk[0].number;
+    const lastNum = chunk[chunk.length - 1].number;
+
+    const buttons = chunk.map((cat) => ({
+      type: 'quick_reply',
+      id: `${CATEGORY_BUTTON_PREFIX}${cat.id}`,
+      text: formatCategoryButtonText(cat),
+    }));
+
+    if (isLast) {
+      buttons.push({
+        type: 'quick_reply',
+        id: homeId,
+        text: homeText,
+      });
+    }
+
+    const body = isFirst
+      ? option.reply
+      : `📦 *Pilih Kategori Produk (${firstNum} – ${lastNum}):*`;
+    const footer = isFirst && !isLast
+      ? `Kategori ${firstNum}–${lastNum} (kategori lainnya di pesan bawah)`
+      : `Ketuk tombol kategori atau ketik angka 1–${categories.length}`;
+
+    return {
+      interactivePayload: {
+        interactive: {
+          body,
+          footer,
+          nativeFlow: { buttons },
+        },
+      },
+      fallbackTextPayload: isFirst
+        ? {
+            text: `${option.reply}\n\n_(Balas dengan angka *1–${categories.length}* atau ketik *0* untuk Menu Utama)_`,
+          }
+        : null,
+    };
+  });
+}
+
 /**
  * Mencocokkan klik tombol interaktif atau balasan teks/angka (fallback) ke opsi menu / kategori produk.
  */
@@ -134,6 +210,17 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
       const optText = (option.text || '').toLowerCase();
       if ((clickedId && clickedId === optId) || (clickedText && clickedText === optText)) {
         return { type: 'option', option, fromButton: true };
+      }
+    }
+
+    // Cek klik tombol kategori produk (id: "cat_<category.id>")
+    if (catalog && clickedId.startsWith(CATEGORY_BUTTON_PREFIX)) {
+      const targetCatId = clickedId.slice(CATEGORY_BUTTON_PREFIX.length);
+      const category = catalog.categories.find(
+        (c) => (c.id || '').toLowerCase() === targetCatId
+      );
+      if (category) {
+        return { type: 'category', category, fromButton: true };
       }
     }
   }

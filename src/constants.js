@@ -15,3 +15,5 @@ export const MENU_OPTION_ID = Object.freeze({
   LOCATION: 'menu_lokasi',
   CS: 'menu_cs',
 });
+
+export const CATEGORY_BUTTON_PREFIX = 'cat_';
