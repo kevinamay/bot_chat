@@ -309,7 +309,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
     assert.match(sentPayloads[1].content.interactive.body, /Asia Plastik/);
     assert.deepEqual(
       sentPayloads[1].content.interactive.nativeFlow.buttons.map((b) => b.text),
-      ['Informasi Produk', 'Lokasi & Jam Buka']
+      ['Informasi Produk', 'Lokasi & Jam Buka', 'Minta Penawaran (RFQ)']
     );
 
     // 4) Pelanggan klik tombol "Informasi Produk" -> kirim 1 bubble ringkas dengan 2 tombol: Input Kategori + Menu Utama
@@ -391,7 +391,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       [{ type: 'quick_reply', id: 'menu_home', text: 'Menu Utama' }]
     );
 
-    // 6) Pelanggan ketik "0" -> kembali ke Menu Utama, lalu "2" -> Lokasi & Maps (+ tombol Menu Utama)
+    // 6) Pelanggan ketik "0" -> kembali ke Menu Utama, lalu "2" -> Lokasi & Maps, lalu "3" -> Minta Penawaran (RFQ)
     await handler(mockSock, {
       key: { id: 'U5', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
       pushName: 'Sarah',
@@ -415,6 +415,20 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       [{ type: 'quick_reply', id: 'menu_home', text: 'Menu Utama' }]
     );
 
+    await handler(mockSock, {
+      key: { id: 'U6b', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+      pushName: 'Sarah',
+      messageTimestamp: fixedTs,
+      message: { conversation: '3' },
+    });
+    assert.equal(sentPayloads.length, 10);
+    assert.match(sentPayloads[9].content.interactive.body, /Nama & Nama Perusahaan:/);
+    assert.match(sentPayloads[9].content.interactive.body, /Estimasi Jumlah Pesanan \(Qty\):/);
+    assert.deepEqual(
+      sentPayloads[9].content.interactive.nativeFlow.buttons,
+      [{ type: 'quick_reply', id: 'menu_home', text: 'Menu Utama' }]
+    );
+
     // 7) Admin asli membalas manual -> auto-pause, pelanggan ketik "1" pun bot diam total
     await handler(mockSock, {
       key: { id: 'A1', remoteJid: '6282222222222@s.whatsapp.net', fromMe: true },
@@ -431,7 +445,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '1' },
     });
-    assert.equal(sentPayloads.length, 9);
+    assert.equal(sentPayloads.length, 10);
   } finally {
     cleanup();
   }

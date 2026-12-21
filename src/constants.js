@@ -14,6 +14,7 @@ export const MENU_OPTION_ID = Object.freeze({
   PRODUCTS: 'menu_produk',
   INPUT_CATEGORY: 'menu_input_kategori',
   LOCATION: 'menu_lokasi',
+  RFQ: 'menu_rfq',
 });
 
 export const CATEGORY_BUTTON_PREFIX = 'cat_';
