@@ -11,7 +11,6 @@ import {
 } from './menu.js';
 import {
   fetchProductImageBuffer,
-  formatCategorySummaryMessage,
   formatProductPhotoCaption,
 } from './catalog.js';
 import { CONTACT_STATUS, MENU_STAGE } from './constants.js';
@@ -196,9 +195,6 @@ export function createMessageHandler({
       config.maxPhotosPerCategory > 0
         ? config.maxPhotosPerCategory
         : category.products.length;
-    const summaryText = formatCategorySummaryMessage(config.catalog, category, maxPhotos);
-    const summarySent = await sock.sendMessage(contact.replyJid, { text: summaryText });
-    trackBotMessage(summarySent?.key?.id);
 
     const productsToPhoto = category.products.slice(0, maxPhotos);
     let sentPhotoCount = 0;
