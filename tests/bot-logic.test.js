@@ -357,7 +357,9 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
     assert.match(sentPayloads[3].content.text, /Kategori 3: Box Lipat/);
     assert.ok(Buffer.isBuffer(sentPayloads[4].content.image));
     assert.match(sentPayloads[4].content.caption, /BOX LIPAT/i);
+    assert.doesNotMatch(sentPayloads[4].content.caption, /KETIK 0/i);
     assert.ok(Buffer.isBuffer(sentPayloads[5].content.image));
+    assert.match(sentPayloads[5].content.caption, /KETIK 0.*Menu Utama/i);
 
     // 6) Pelanggan ketik "0" -> kembali ke Menu Utama, lalu "2" -> Lokasi & Maps, lalu "3" -> Hubungi CS
     await handler(mockSock, {

@@ -88,6 +88,9 @@ export function formatProductPhotoCaption(category, product, index, totalShown) 
     lines.push(`\n${shortDesc}`);
   }
   lines.push(`\n_(Kategori ${category.number}: ${category.name} • Foto ${index + 1}/${totalShown})_`);
+  if (index === totalShown - 1) {
+    lines.push(`\n━━━━━━━━━━━━━━━━━━━━\n↩️ *KETIK 0* untuk kembali ke *Menu Utama*`);
+  }
   return lines.join('\n');
 }
 
