@@ -1,7 +1,8 @@
 import { getReplyForNow, getZonedParts } from './schedule.js';
 import {
+  buildInputCategoryPromptPayload,
   buildOptionReplyPayload,
-  buildProductsPagePayload,
+  buildProductsMenuPayload,
   buildWelcomeMenuPayload,
   extractDisplayName,
   matchMenuSelection,
@@ -252,6 +253,14 @@ export function createMessageHandler({
       trackBotMessage(sent?.key?.id);
       return { nextStage: MENU_STAGE.MAIN, label: 'Menu Utama' };
     }
+    if (match.type === 'input_category') {
+      const sent = await ctx.sock.sendMessage(
+        ctx.contact.replyJid,
+        buildInputCategoryPromptPayload(config.catalog)
+      );
+      trackBotMessage(sent?.key?.id);
+      return { nextStage: MENU_STAGE.PRODUCTS, label: 'Input Kategori' };
+    }
     if (match.type === 'category') {
       const { sentPhotoCount } = await sendCategoryProductsWithPhotos(
         ctx.sock,
@@ -264,25 +273,8 @@ export function createMessageHandler({
         label: `Kategori ${match.category.number}: ${match.category.name} (${sentPhotoCount} foto)`,
       };
     }
-    if (match.type === 'products_page' && config.catalog) {
-      const payloads = buildProductsPagePayload(
-        config.menu,
-        match.option,
-        config.catalog,
-        match.page
-      );
-      const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
-        contextLabel: `products_page_${match.page}`,
-        log,
-      });
-      trackBotMessage(sent?.key?.id);
-      return {
-        nextStage: MENU_STAGE.PRODUCTS,
-        label: `Informasi Produk (Hal. ${match.page})`,
-      };
-    }
     if (match.option.entersStage === MENU_STAGE.PRODUCTS && config.catalog) {
-      const payloads = buildProductsPagePayload(config.menu, match.option, config.catalog, 1);
+      const payloads = buildProductsMenuPayload(config.menu, match.option, config.catalog);
       const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
         contextLabel: match.option.id,
         log,

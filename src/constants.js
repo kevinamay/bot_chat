@@ -12,9 +12,9 @@ export const MENU_STAGE = Object.freeze({
 export const MENU_OPTION_ID = Object.freeze({
   HOME: 'menu_home',
   PRODUCTS: 'menu_produk',
+  INPUT_CATEGORY: 'menu_input_kategori',
   LOCATION: 'menu_lokasi',
   CS: 'menu_cs',
 });
 
 export const CATEGORY_BUTTON_PREFIX = 'cat_';
-export const PRODUCTS_PAGE_PREFIX = 'products_page_';
