@@ -1,5 +1,6 @@
 import { getReplyForNow, getZonedParts } from './schedule.js';
 import {
+  buildInputCategoryPromptPayload,
   buildOptionReplyPayload,
   buildProductsMenuPayload,
   buildWelcomeMenuPayload,
@@ -251,6 +252,14 @@ export function createMessageHandler({
       const sent = await sendInteractiveMenu(ctx);
       trackBotMessage(sent?.key?.id);
       return { nextStage: MENU_STAGE.MAIN, label: 'Menu Utama' };
+    }
+    if (match.type === 'input_category') {
+      const sent = await ctx.sock.sendMessage(
+        ctx.contact.replyJid,
+        buildInputCategoryPromptPayload(config.catalog)
+      );
+      trackBotMessage(sent?.key?.id);
+      return { nextStage: MENU_STAGE.PRODUCTS, label: 'Input Kategori' };
     }
     if (match.type === 'category') {
       const { sentPhotoCount } = await sendCategoryProductsWithPhotos(
