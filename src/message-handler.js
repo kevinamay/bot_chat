@@ -1,7 +1,7 @@
 import { getReplyForNow, getZonedParts } from './schedule.js';
 import {
   buildOptionReplyPayload,
-  buildProductsMenuPayloads,
+  buildProductsPagePayload,
   buildWelcomeMenuPayload,
   extractDisplayName,
   matchMenuSelection,
@@ -264,44 +264,30 @@ export function createMessageHandler({
         label: `Kategori ${match.category.number}: ${match.category.name} (${sentPhotoCount} foto)`,
       };
     }
-    if (match.option.entersStage === MENU_STAGE.PRODUCTS && config.catalog) {
-      const { pickerPayload, homeButtonPayload } = buildProductsMenuPayloads(
+    if (match.type === 'products_page' && config.catalog) {
+      const payloads = buildProductsPagePayload(
         config.menu,
         match.option,
-        config.catalog
+        config.catalog,
+        match.page
       );
-      let usedFallback = false;
-      try {
-        const sentPicker = await ctx.sock.sendMessage(
-          ctx.contact.replyJid,
-          pickerPayload.interactivePayload
-        );
-        trackBotMessage(sentPicker?.key?.id);
-      } catch (err) {
-        usedFallback = true;
-        log(
-          `[MENU FALLBACK | ${match.option.id}] Gagal kirim popup kategori (${err?.message || err}), beralih ke teks bernomor.`
-        );
-        const fallbackSent = await ctx.sock.sendMessage(
-          ctx.contact.replyJid,
-          pickerPayload.fallbackTextPayload
-        );
-        trackBotMessage(fallbackSent?.key?.id);
-      }
-
-      if (!usedFallback && homeButtonPayload) {
-        await sleepFn(300);
-        try {
-          const sentHome = await ctx.sock.sendMessage(
-            ctx.contact.replyJid,
-            homeButtonPayload.interactivePayload
-          );
-          trackBotMessage(sentHome?.key?.id);
-        } catch (err) {
-          log(`[MENU] Gagal kirim tombol Menu Utama: ${err?.message || err}`);
-        }
-      }
-
+      const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
+        contextLabel: `products_page_${match.page}`,
+        log,
+      });
+      trackBotMessage(sent?.key?.id);
+      return {
+        nextStage: MENU_STAGE.PRODUCTS,
+        label: `Informasi Produk (Hal. ${match.page})`,
+      };
+    }
+    if (match.option.entersStage === MENU_STAGE.PRODUCTS && config.catalog) {
+      const payloads = buildProductsPagePayload(config.menu, match.option, config.catalog, 1);
+      const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
+        contextLabel: match.option.id,
+        log,
+      });
+      trackBotMessage(sent?.key?.id);
       return {
         nextStage: MENU_STAGE.PRODUCTS,
         label: match.option.text,

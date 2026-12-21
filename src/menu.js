@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import { getInteractiveResponse } from '@whiskeysockets/baileys';
 import { matchCategorySelection } from './catalog.js';
-import { CATEGORY_BUTTON_PREFIX, MENU_OPTION_ID, MENU_STAGE } from './constants.js';
+import {
+  CATEGORY_BUTTON_PREFIX,
+  MENU_OPTION_ID,
+  MENU_STAGE,
+  PRODUCTS_PAGE_PREFIX,
+} from './constants.js';
 
 export function loadMenuConfig(menuFilePath) {
   if (!menuFilePath || !fs.existsSync(menuFilePath)) {
@@ -102,91 +107,92 @@ export function buildOptionReplyPayload(option) {
   return { text: option.reply };
 }
 
+const CATEGORY_SHORT_LABELS = Object.freeze({
+  'blok-lalu-lintas': 'Blok Lalu Lintas',
+  'beragam-kemasan-pet': 'Kemasan PET',
+  'jerigen-chemical-hdpe': 'Jerigen Chemical',
+  'kaleng-pail-plastik': 'Kaleng & Pail',
+  'perikanan-dan-kelautan': 'Perikanan & Kelautan',
+});
+
+function formatCategoryButtonText(category) {
+  const shortName = CATEGORY_SHORT_LABELS[category.id] || category.name;
+  return `${category.number}. ${shortName}`.slice(0, 25);
+}
+
 /**
- * Membangun 2 bubble untuk Informasi Produk:
- * 1) Bubble teks 15 kategori + tombol popup single_select ("📋 Pilih Kategori") berisi 15 kategori
- * 2) Bubble ringkas tombol quick_reply "Menu Utama" (dipisah karena WA melarang campur single_select + quick_reply)
+ * Membangun 1 bubble tombol quick_reply kategori produk berhalaman (5 kategori per halaman,
+ * total maksimal 8 tombol per bubble) sehingga 100% tampil di WA Desktop/PC maupun HP.
  */
-export function buildProductsMenuPayloads(menuConfig, option, catalog) {
+export function buildProductsPagePayload(menuConfig, option, catalog, page = 1) {
   const categories = catalog?.categories || [];
   const homeId = menuConfig?.homeButton?.id || MENU_OPTION_ID.HOME;
   const homeText = menuConfig?.homeButton?.text || 'Menu Utama';
 
   if (categories.length === 0) {
     return {
-      pickerPayload: {
-        interactivePayload: { text: option.reply },
-        fallbackTextPayload: { text: option.reply },
-      },
-      homeButtonPayload: null,
+      interactivePayload: { text: option.reply },
+      fallbackTextPayload: { text: option.reply },
     };
   }
 
-  const toRow = (cat) => ({
-    header: `Kategori ${cat.number}`,
-    title: `${cat.number}. ${cat.name}`,
-    description: `${cat.products.length} produk`,
+  const pageSize = 5;
+  const totalPages = Math.max(1, Math.ceil(categories.length / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const pageCategories = categories.slice(startIdx, startIdx + pageSize);
+
+  const buttons = pageCategories.map((cat) => ({
+    type: 'quick_reply',
     id: `${CATEGORY_BUTTON_PREFIX}${cat.id}`,
+    text: formatCategoryButtonText(cat),
+  }));
+
+  if (safePage < totalPages) {
+    const nextStart = startIdx + pageSize + 1;
+    const nextEnd = Math.min(categories.length, startIdx + pageSize * 2);
+    buttons.push({
+      type: 'quick_reply',
+      id: `${PRODUCTS_PAGE_PREFIX}${safePage + 1}`,
+      text: `➡️ Kategori ${nextStart}–${nextEnd}`,
+    });
+  }
+
+  if (safePage > 1) {
+    const prevStart = startIdx - pageSize + 1;
+    const prevEnd = startIdx;
+    buttons.push({
+      type: 'quick_reply',
+      id: `${PRODUCTS_PAGE_PREFIX}${safePage - 1}`,
+      text: `⬅️ Kategori ${prevStart}–${prevEnd}`,
+    });
+  }
+
+  buttons.push({
+    type: 'quick_reply',
+    id: homeId,
+    text: homeText,
   });
 
-  const sections = [];
-  const splitAt = 8;
-  const firstHalf = categories.slice(0, splitAt);
-  const secondHalf = categories.slice(splitAt);
+  const firstNum = pageCategories[0].number;
+  const lastNum = pageCategories[pageCategories.length - 1].number;
+  const body =
+    safePage === 1
+      ? option.reply
+      : `📦 *Kategori Produk (${firstNum} – ${lastNum}) — CV. ASIA PLASTIK*\nPilih tombol kategori di bawah ini untuk melihat daftar produk & fotonya:`;
 
-  if (firstHalf.length > 0) {
-    sections.push({
-      title: `Kategori ${firstHalf[0].number} – ${firstHalf[firstHalf.length - 1].number}`,
-      rows: firstHalf.map(toRow),
-    });
-  }
-  if (secondHalf.length > 0) {
-    sections.push({
-      title: `Kategori ${secondHalf[0].number} – ${secondHalf[secondHalf.length - 1].number}`,
-      rows: secondHalf.map(toRow),
-    });
-  }
-
-  const pickerPayload = {
+  return {
     interactivePayload: {
       interactive: {
-        body: option.reply,
-        footer: `Pilih kategori dari menu atau ketik angka 1–${categories.length}`,
-        nativeFlow: {
-          buttons: [
-            {
-              type: 'single_select',
-              title: '📋 Pilih Kategori',
-              sections,
-            },
-          ],
-        },
+        body,
+        footer: `Halaman ${safePage}/${totalPages} • Ketuk tombol atau ketik angka 1–${categories.length}`,
+        nativeFlow: { buttons },
       },
     },
     fallbackTextPayload: {
       text: `${option.reply}\n\n_(Balas dengan angka *1–${categories.length}* atau ketik *0* untuk ${homeText})_`,
     },
   };
-
-  const homeButtonPayload = {
-    interactivePayload: {
-      interactive: {
-        body: 'Ingin kembali ke menu awal?',
-        nativeFlow: {
-          buttons: [
-            {
-              type: 'quick_reply',
-              id: homeId,
-              text: homeText,
-            },
-          ],
-        },
-      },
-    },
-    fallbackTextPayload: null,
-  };
-
-  return { pickerPayload, homeButtonPayload };
 }
 
 /**
@@ -214,8 +220,19 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
     }
   }
 
-  // 2) Klik tombol interaktif / pilihan popup single_select selalu diprioritaskan di semua stage
+  // 2) Klik tombol interaktif selalu diprioritaskan di semua stage
   if (interactiveRes) {
+    // Cek klik tombol navigasi halaman kategori (id: "products_page_<N>")
+    if (clickedId.startsWith(PRODUCTS_PAGE_PREFIX)) {
+      const pageNum = Number.parseInt(clickedId.slice(PRODUCTS_PAGE_PREFIX.length), 10);
+      if (Number.isInteger(pageNum) && pageNum >= 1) {
+        const produkOption = menuConfig.options.find((opt) => opt.entersStage === MENU_STAGE.PRODUCTS);
+        if (produkOption) {
+          return { type: 'products_page', page: pageNum, option: produkOption, fromButton: true };
+        }
+      }
+    }
+
     for (const option of menuConfig.options) {
       const optId = (option.id || '').toLowerCase();
       const optText = (option.text || '').toLowerCase();
@@ -224,7 +241,7 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
       }
     }
 
-    // Cek pilihan kategori produk dari popup single_select (id: "cat_<category.id>")
+    // Cek pilihan kategori produk (id: "cat_<category.id>")
     if (catalog && clickedId.startsWith(CATEGORY_BUTTON_PREFIX)) {
       const targetCatId = clickedId.slice(CATEGORY_BUTTON_PREFIX.length);
       const category = catalog.categories.find(

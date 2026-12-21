@@ -17,3 +17,4 @@ export const MENU_OPTION_ID = Object.freeze({
 });
 
 export const CATEGORY_BUTTON_PREFIX = 'cat_';
+export const PRODUCTS_PAGE_PREFIX = 'products_page_';
