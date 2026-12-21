@@ -128,7 +128,6 @@ export function buildProductsMenuPayload(menuConfig, option, catalog) {
     interactivePayload: {
       interactive: {
         body: option.reply,
-        footer: `Ketuk "Input Kategori" atau langsung ketik angka 1–${categoryCount}`,
         nativeFlow: { buttons },
       },
     },
