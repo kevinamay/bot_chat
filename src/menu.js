@@ -215,6 +215,49 @@ export function buildReturnHomeButtonPayload(menuConfig) {
   };
 }
 
+export function buildRfqSubmittedPayload(menuConfig, rfqOption) {
+  const homeButton = getHomeButtonSpec(menuConfig);
+  const body =
+    rfqOption?.submittedReply ||
+    '✅ *Terima kasih Kak, form permintaan penawaran (RFQ) Anda sudah kami terima!* 🙏\n\nTim sales/admin CV. Asia Plastik akan segera memproses penawaran harga untuk Anda.';
+  return {
+    interactivePayload: {
+      interactive: {
+        body,
+        nativeFlow: { buttons: [homeButton] },
+      },
+    },
+    fallbackTextPayload: {
+      text: `${body}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
+    },
+  };
+}
+
+const RFQ_FIELD_PATTERNS = [
+  /nama\s*&\s*nama\s*perusahaan\s*:/i,
+  /nama\s*perusahaan\s*:/i,
+  /email\s*:/i,
+  /alamat\s*lengkap\s*:/i,
+  /produk\s*\/\s*jenis\s*kemasan\s*:/i,
+  /ukuran\s*\/\s*kapasitas/i,
+  /estimasi\s*jumlah\s*pesanan/i,
+  /kebutuhan\s*tambahan\s*:/i,
+];
+
+/**
+ * Mendeteksi apakah teks yang dikirim pelanggan adalah form RFQ yang sudah diisi
+ * (minimal 2 field template cocok agar chat biasa tidak salah terdeteksi).
+ */
+export function isRfqFormSubmission(plainText = '') {
+  if (!plainText || plainText.length < 20) return false;
+  let matchedFields = 0;
+  for (const pattern of RFQ_FIELD_PATTERNS) {
+    if (pattern.test(plainText)) matchedFields++;
+    if (matchedFields >= 2) return true;
+  }
+  return false;
+}
+
 /**
  * Mencocokkan klik tombol interaktif atau balasan teks/angka (fallback) ke opsi menu / kategori produk.
  */
@@ -276,6 +319,14 @@ export function matchMenuSelection(menuConfig, msg, plainText = '', options = {}
     const category = matchCategorySelection(catalog, normalizedText);
     if (category) {
       return { type: 'category', category, fromButton: false };
+    }
+  }
+
+  // 3b) Deteksi pengiriman form RFQ yang sudah diisi pelanggan
+  if (plainText && isRfqFormSubmission(plainText)) {
+    const rfqOption = menuConfig.options.find((opt) => opt.id === MENU_OPTION_ID.RFQ);
+    if (rfqOption) {
+      return { type: 'rfq_submitted', option: rfqOption, fromButton: false };
     }
   }
 

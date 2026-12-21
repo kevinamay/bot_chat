@@ -4,6 +4,7 @@ import {
   buildOptionReplyPayload,
   buildProductsMenuPayload,
   buildReturnHomeButtonPayload,
+  buildRfqSubmittedPayload,
   buildWelcomeMenuPayload,
   extractDisplayName,
   matchMenuSelection,
@@ -270,6 +271,15 @@ export function createMessageHandler({
       });
       trackBotMessage(sent?.key?.id);
       return { nextStage: MENU_STAGE.PRODUCTS, label: 'Input Kategori' };
+    }
+    if (match.type === 'rfq_submitted') {
+      const payloads = buildRfqSubmittedPayload(config.menu, match.option);
+      const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
+        contextLabel: 'rfq_submitted',
+        log,
+      });
+      trackBotMessage(sent?.key?.id);
+      return { nextStage: MENU_STAGE.MAIN, label: 'Konfirmasi Form RFQ' };
     }
     if (match.type === 'category') {
       const { sentPhotoCount } = await sendCategoryProductsWithPhotos(

@@ -7,6 +7,7 @@ export const MENU_STAGE = Object.freeze({
   MAIN: 'main',
   PENDING_MENU: 'pending_menu',
   PRODUCTS: 'products',
+  RFQ: 'rfq',
 });
 
 export const MENU_OPTION_ID = Object.freeze({

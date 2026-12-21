@@ -434,6 +434,29 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       [{ type: 'quick_reply', id: 'menu_home', text: 'Menu Utama' }]
     );
 
+    // 6c) Pelanggan mengisi dan mengirim form RFQ -> bot membalas konfirmasi terima kasih + tombol Menu Utama
+    await handler(mockSock, {
+      key: { id: 'U6c', remoteJid: '6282222222222@s.whatsapp.net', fromMe: false },
+      pushName: 'Sarah',
+      messageTimestamp: fixedTs,
+      message: {
+        conversation:
+          '• Nama & Nama Perusahaan: Sarah / PT Maju\n' +
+          '• Email: sarah@maju.co.id\n' +
+          '• Alamat Lengkap: Surabaya\n' +
+          '• Produk / Jenis Kemasan: Pallet Industri\n' +
+          '• Ukuran / Kapasitas & Warna: Biru\n' +
+          '• Estimasi Jumlah Pesanan (Qty): 50 pcs\n' +
+          '• Kebutuhan Tambahan: Polos',
+      },
+    });
+    assert.equal(sentPayloads.length, 12);
+    assert.match(sentPayloads[11].content.interactive.body, /Terima kasih.*RFQ.*sudah kami terima/i);
+    assert.deepEqual(
+      sentPayloads[11].content.interactive.nativeFlow.buttons,
+      [{ type: 'quick_reply', id: 'menu_home', text: 'Menu Utama' }]
+    );
+
     // 7) Admin asli membalas manual -> auto-pause, pelanggan ketik "1" pun bot diam total
     await handler(mockSock, {
       key: { id: 'A1', remoteJid: '6282222222222@s.whatsapp.net', fromMe: true },
@@ -450,7 +473,7 @@ test('interactive menu tertunda: pesan sambutan awal dulu -> menu otomatis jika 
       messageTimestamp: fixedTs,
       message: { conversation: '1' },
     });
-    assert.equal(sentPayloads.length, 11);
+    assert.equal(sentPayloads.length, 12);
   } finally {
     cleanup();
   }
