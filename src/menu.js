@@ -116,66 +116,43 @@ function formatCategoryButtonText(category) {
 }
 
 /**
- * Membangun pesan tombol quick_reply kategori produk (dipecah maks 8 tombol per bubble
- * agar mematuhi batas WhatsApp MAX_QUICK_REPLY_BUTTONS = 10).
+ * Membangun 1 pesan tombol quick_reply untuk seluruh kategori produk + tombol Menu Utama.
  */
-export function buildProductsMenuPayloads(menuConfig, option, catalog) {
+export function buildProductsMenuPayload(menuConfig, option, catalog) {
   const categories = catalog?.categories || [];
   if (categories.length === 0) {
-    return [{ interactivePayload: { text: option.reply }, fallbackTextPayload: { text: option.reply } }];
-  }
-
-  const maxPerBubble = 8;
-  const chunks = [];
-  for (let i = 0; i < categories.length; i += maxPerBubble) {
-    chunks.push(categories.slice(i, i + maxPerBubble));
+    return {
+      interactivePayload: { text: option.reply },
+      fallbackTextPayload: { text: option.reply },
+    };
   }
 
   const homeId = menuConfig?.homeButton?.id || MENU_OPTION_ID.HOME;
   const homeText = menuConfig?.homeButton?.text || 'Menu Utama';
 
-  return chunks.map((chunk, chunkIdx) => {
-    const isFirst = chunkIdx === 0;
-    const isLast = chunkIdx === chunks.length - 1;
-    const firstNum = chunk[0].number;
-    const lastNum = chunk[chunk.length - 1].number;
-
-    const buttons = chunk.map((cat) => ({
-      type: 'quick_reply',
-      id: `${CATEGORY_BUTTON_PREFIX}${cat.id}`,
-      text: formatCategoryButtonText(cat),
-    }));
-
-    if (isLast) {
-      buttons.push({
-        type: 'quick_reply',
-        id: homeId,
-        text: homeText,
-      });
-    }
-
-    const body = isFirst
-      ? option.reply
-      : `📦 *Pilih Kategori Produk (${firstNum} – ${lastNum}):*`;
-    const footer = isFirst && !isLast
-      ? `Kategori ${firstNum}–${lastNum} (kategori lainnya di pesan bawah)`
-      : `Ketuk tombol kategori atau ketik angka 1–${categories.length}`;
-
-    return {
-      interactivePayload: {
-        interactive: {
-          body,
-          footer,
-          nativeFlow: { buttons },
-        },
-      },
-      fallbackTextPayload: isFirst
-        ? {
-            text: `${option.reply}\n\n_(Balas dengan angka *1–${categories.length}* atau ketik *0* untuk Menu Utama)_`,
-          }
-        : null,
-    };
+  const buttons = categories.map((cat) => ({
+    type: 'quick_reply',
+    id: `${CATEGORY_BUTTON_PREFIX}${cat.id}`,
+    text: formatCategoryButtonText(cat),
+  }));
+  buttons.push({
+    type: 'quick_reply',
+    id: homeId,
+    text: homeText,
   });
+
+  return {
+    interactivePayload: {
+      interactive: {
+        body: option.reply,
+        footer: `Ketuk tombol kategori atau ketik angka 1–${categories.length}`,
+        nativeFlow: { buttons },
+      },
+    },
+    fallbackTextPayload: {
+      text: `${option.reply}\n\n_(Balas dengan angka *1–${categories.length}* atau ketik *0* untuk ${homeText})_`,
+    },
+  };
 }
 
 /**

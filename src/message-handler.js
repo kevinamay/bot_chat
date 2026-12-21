@@ -1,7 +1,7 @@
 import { getReplyForNow, getZonedParts } from './schedule.js';
 import {
   buildOptionReplyPayload,
-  buildProductsMenuPayloads,
+  buildProductsMenuPayload,
   buildWelcomeMenuPayload,
   extractDisplayName,
   matchMenuSelection,
@@ -265,29 +265,12 @@ export function createMessageHandler({
       };
     }
     if (match.option.entersStage === MENU_STAGE.PRODUCTS && config.catalog) {
-      const payloadsList = buildProductsMenuPayloads(config.menu, match.option, config.catalog);
-      for (let i = 0; i < payloadsList.length; i++) {
-        const item = payloadsList[i];
-        try {
-          const sent = await ctx.sock.sendMessage(ctx.contact.replyJid, item.interactivePayload);
-          trackBotMessage(sent?.key?.id);
-        } catch (err) {
-          if (item.fallbackTextPayload) {
-            log(
-              `[MENU FALLBACK | ${match.option.id}] Gagal kirim tombol kategori (${err?.message || err}), beralih ke teks bernomor.`
-            );
-            const fallbackSent = await ctx.sock.sendMessage(
-              ctx.contact.replyJid,
-              item.fallbackTextPayload
-            );
-            trackBotMessage(fallbackSent?.key?.id);
-          }
-          break;
-        }
-        if (i < payloadsList.length - 1) {
-          await sleepFn(300);
-        }
-      }
+      const payloads = buildProductsMenuPayload(config.menu, match.option, config.catalog);
+      const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
+        contextLabel: match.option.id,
+        log,
+      });
+      trackBotMessage(sent?.key?.id);
       return {
         nextStage: MENU_STAGE.PRODUCTS,
         label: match.option.text,
