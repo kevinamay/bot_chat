@@ -5,8 +5,8 @@
   "greetingFallback": "Hai kak 👋",
   "workHoursIntro": "Selamat datang di *CV. Asia Plastik* ✨\nSpesialis Manufaktur & Kemasan Plastik (Injection & Blow Moulding, ISO 9001:2015).\n\nSilakan pilih informasi di bawah ini sambil menunggu admin membalas ya:",
   "afterHoursIntro": "Selamat datang di *CV. Asia Plastik* ✨\nSaat ini kami sedang di luar jam operasional (Senin–Sabtu, 08.00–16.30 WIB).\nSambil menunggu admin membalas saat jam kerja, silakan pilih informasi di bawah ini:",
-  "footer": "Atau ketik 1, 2, 3 • Admin akan membalas secepatnya",
-  "afterHoursFooter": "Atau ketik 1, 2, 3",
+  "footer": "Atau ketik 1 atau 2 • Admin akan membalas secepatnya",
+  "afterHoursFooter": "Atau ketik 1 atau 2",
   "homeButton": {
     "id": "menu_home",
     "text": "Menu Utama",
@@ -26,13 +26,6 @@
       "aliases": ["2", "lokasi & jam buka", "lokasi", "alamat", "jam buka"],
       "entersStage": "main",
       "reply": "📍 *Lokasi & Kontak Resmi — CV. ASIA PLASTIK*\n\n1️⃣ *Kantor & Pabrik Utama (CV. ASIA PLASTIK)*\nJalan Rungkut Industri III/27A, Surabaya - Indonesia, Kode Pos 60293\n🗺️ Google Maps: https://maps.app.goo.gl/TUfEKgp7Mpuw8ntN8\n\n2️⃣ *Kantor, Pabrik dan Retail (PT. Asia Plastik)*\nKawasan Industri Rungkut, Surabaya - Jawa Timur, Indonesia\n🗺️ Google Maps: https://maps.app.goo.gl/Fmfe9x2CxzNP7FJTA\n\n🕒 *Jam Operasional:*\nSenin – Sabtu: 08.00 – 16.30 WIB\nMinggu / Tanggal Merah: Tutup\n\n☎️ *Telepon Kantor:* +6231 8433078 - 8439998 - 8439145\n📠 *Fax:* +6231 8492989\n📱 *WhatsApp:* +62 811-322-9988\n💼 *WhatsApp Sales:* +62 851-4200-0027\n📧 *Email Pemasaran:* marketing@asiaplastik.com\n🌐 *Website:* https://redesign-development-website-perusa.vercel.app/kontak"
-    },
-    {
-      "id": "menu_cs",
-      "text": "Hubungi CS",
-      "aliases": ["3", "hubungi cs", "cs", "admin"],
-      "entersStage": "main",
-      "reply": "👩‍💻 *Hubungi CS / Sales — CV. ASIA PLASTIK*\n\nBaik kak, pesan kamu sudah masuk antrean kami dan admin akan segera membalas di sini 🙏\n\nAtau kamu juga bisa langsung menghubungi kontak resmi kami:\n📱 *WhatsApp Utama:* +62 811-322-9988\n   https://wa.me/628113229988\n💼 *WhatsApp Sales (Respon Cepat):* +62 851-4200-0027\n   https://wa.me/6285142000027\n☎️ *Telepon Kantor:* +6231 8433078 - 8439998 - 8439145\n📧 *Email:* marketing@asiaplastik.com\n\n🕒 *Jam Layanan:* Senin – Sabtu, 08.00 – 16.30 WIB"
     }
   ]
 }

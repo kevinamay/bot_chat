@@ -5,9 +5,9 @@ Bot balasan otomatis & katalog produk WhatsApp berbasis **Node.js (ESM) + Bailey
 ## Fitur Utama
 - **Alur 2 Tahap Otomatis (Pesan Awal → Menu Interaktif):**
   1. **Tahap 1:** Saat pelanggan chat pertama kali di hari itu, bot menampilkan status *"sedang mengetik..."* (jeda natural 2–3,5 detik) lalu mengirim pesan sambutan singkat sesuai jadwal jam kerja / luar jam kerja.
-  2. **Tahap 2:** Jika admin asli **belum membalas** setelah jeda `MENU_DELAY_SECONDS` (default `120` detik / 2 menit), bot otomatis mengirim **Menu Interaktif CV. Asia Plastik** (sapaan nama profil WA + 3 tombol klik `Informasi Produk`, `Lokasi & Jam Buka`, `Hubungi CS`, lengkap dengan fallback angka). Jika admin membalas lebih cepat, timer menu langsung dibatalkan otomatis.
-- **Katalog 15 Kategori (81 Produk + Foto):** saat pelanggan membuka `Informasi Produk` lalu mengetik angka `1`–`15`, bot mengirim daftar lengkap spesifikasi produk beserta **seluruh foto produk** pada kategori tersebut (`MAX_PHOTOS_PER_CATEGORY=0` secara default).
-- **Info Resmi CV. Asia Plastik:** `Lokasi & Jam Buka` memuat 2 alamat resmi beserta 2 link Google Maps, dan `Hubungi CS` memuat nomor WhatsApp utama, WhatsApp Sales, telepon kantor, serta email resmi.
+  2. **Tahap 2:** Jika admin asli **belum membalas** setelah jeda `MENU_DELAY_SECONDS` (default `120` detik / 2 menit), bot otomatis mengirim **Menu Interaktif CV. Asia Plastik** (sapaan nama profil WA + 2 tombol klik `Informasi Produk` dan `Lokasi & Jam Buka`, lengkap dengan fallback angka). Jika admin membalas lebih cepat, timer menu langsung dibatalkan otomatis.
+- **Katalog 15 Kategori (81 Produk + Foto):** saat pelanggan membuka `Informasi Produk` lalu mengetik angka `1`–`15`, bot langsung mengirim **seluruh foto produk** beserta spesifikasi & deskripsinya (`MAX_PHOTOS_PER_CATEGORY=0` secara default) diikuti tombol `Menu Utama`.
+- **Info Resmi CV. Asia Plastik:** `Lokasi & Jam Buka` memuat 2 alamat resmi beserta 2 link Google Maps, jam operasional, telepon kantor, dan email resmi.
 - **1x Sambutan per Hari & Auto-Pause Admin:** reset otomatis jam `00:00 WIB` (`Asia/Jakarta`). Begitu admin asli membalas manual dari HP/WA Web, bot otomatis diam total untuk nomor tersebut sampai besok.
 - **Tahan Restart (Termasuk Timer Menu):** status harian dan jadwal jatuh tempo menu (`menuDueAt`) tersimpan di `data/daily-state.json`. Jika bot restart saat timer menu masih berjalan, sisa waktunya otomatis dipulihkan saat koneksi tersambung kembali.
 - **Hanya Chat Pribadi:** otomatis mengabaikan Grup WA, Status/Broadcast, Channel, dan chat ke diri sendiri (kecuali perintah uji coba `!testbot`).
@@ -47,7 +47,7 @@ Edit `.env` lalu restart bot (`Ctrl + C` lalu `npm start`):
 - `MAX_PHOTOS_PER_CATEGORY`: batas foto per kategori (default `0` = kirim semua foto; isi angka positif seperti `6` jika ingin membatasi).
 
 ### 2. Menu & Katalog Produk
-- **[menu.json](menu.json):** atur nama bisnis, sapaan, teks tombol (`Informasi Produk`, `Lokasi & Jam Buka`, `Hubungi CS`), alamat, link Maps, dan nomor CS.
+- **[menu.json](menu.json):** atur nama bisnis, sapaan, teks tombol (`Informasi Produk`, `Lokasi & Jam Buka`), alamat, dan link Maps.
 - **[catalog.json](catalog.json):** atur daftar 15 kategori, spesifikasi produk, dan URL foto produk.
 
 ## Cara Pindah ke VPS 24 Jam (Linux + PM2)
