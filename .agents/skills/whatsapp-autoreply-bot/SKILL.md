@@ -49,7 +49,7 @@ Keep strict module boundaries so business logic stays 100% unit-testable offline
 
 Core invariants to enforce in every build:
 
-1. **Single source of truth for config (`src/config.js`):** read all `process.env` values here; align work hours across `.env.example`, `menu.json`, and `README.md`; synchronize category names verbatim between `menu.json` and `catalog.json`.
+1. **Single source of truth for config (`src/config.js`):** read all `process.env` values here; align work hours across `src/config.js`, `menu.json`, and `README.md`; synchronize category names verbatim between `menu.json` and `catalog.json`.
 2. **2-stage human-first flow (`src/message-handler.js`):**
    - Stage 1: send a brief welcome text after a natural typing delay (`composing` → sleep 2–3.5s → `paused`), persist `menuDueAt` in `data/daily-state.json`, and schedule the delayed menu timer (`MENU_DELAY_SECONDS`, default `120`).
    - Stage 2: send the interactive menu automatically only if the admin has not replied when the timer fires. Restore unfinished timers from `daily-state.json` on reconnect (`restorePendingMenuTimers`).

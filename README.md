@@ -17,7 +17,7 @@ Bot balasan otomatis & katalog produk WhatsApp berbasis **Node.js (ESM) + Bailey
    ```powershell
    npm install
    ```
-2. Salin `.env.example` menjadi `.env` (jika belum ada) dan sesuaikan konfigurasi.
+2. Buat file `.env` (jika belum ada) sesuai daftar variabel konfigurasi di bawah (opsional — semua variabel memiliki nilai default di `src/config.js`).
 3. Jalankan bot:
    ```powershell
    npm start
@@ -35,7 +35,7 @@ Bot balasan otomatis & katalog produk WhatsApp berbasis **Node.js (ESM) + Bailey
 - **Tes Koneksi Saat Startup:** jalankan `node index.js --self-test` untuk mengirim satu pesan menu uji coba ke chat diri sendiri saat bot tersambung.
 
 ## Konfigurasi
-### 1. Environment Variables ([.env.example](.env.example) → `.env`)
+### 1. Environment Variables (`.env`)
 Edit `.env` lalu restart bot (`Ctrl + C` lalu `npm start`):
 - `TIMEZONE`: zona waktu penjadwalan (default `Asia/Jakarta`).
 - `WORK_DAYS`, `WORK_START`, `WORK_END`: jadwal jam operasional (default `Senin–Sabtu`, `08:00`–`16:30` WIB sesuai website resmi CV. Asia Plastik).

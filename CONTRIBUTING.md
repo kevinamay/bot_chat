@@ -8,10 +8,7 @@ Terima kasih telah berkontribusi pada **CV. Asia Plastik WhatsApp Auto-Reply Bot
    ```bash
    npm install
    ```
-3. Salin template konfigurasi ke `.env` dan sesuaikan isinya:
-   ```bash
-   cp .env.example .env
-   ```
+3. Buat file `.env` jika perlu menimpa nilai default dari `src/config.js` (lihat daftar variabel di [README.md](README.md)).
 4. Jalankan suite tes untuk memastikan setup bersih:
    ```bash
    npm test
@@ -20,7 +17,7 @@ Terima kasih telah berkontribusi pada **CV. Asia Plastik WhatsApp Auto-Reply Bot
 ## 2. Alur Perubahan Kode
 1. Baca [CODING_STANDARDS.md](CODING_STANDARDS.md) terlebih dahulu sebelum mengubah kode.
 2. Buat perubahan yang fokus pada satu tujuan per commit (hindari mencampur refactor besar dengan fitur baru dalam satu commit).
-3. Jika mengubah konfigurasi di `.env`, perbarui juga [.env.example](.env.example) dan [README.md](README.md).
+3. Jika mengubah konfigurasi di `.env` atau `src/config.js`, perbarui juga dokumentasinya di [README.md](README.md).
 4. Jika mengubah menu atau produk CV. Asia Plastik:
    - Edit [menu.json](menu.json) untuk sapaan, tombol, alamat, dan kontak CS.
    - Edit [catalog.json](catalog.json) untuk daftar 15 kategori, spesifikasi, dan URL foto produk.

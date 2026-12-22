@@ -28,7 +28,7 @@ Setiap modul di `src/` harus memiliki satu tanggung jawab utama:
 - **Hanya Chat Pribadi:** selalu abaikan grup (`@g.us`), status/broadcast (`@broadcast`), dan channel (`@newsletter`).
 
 ## 4. Konsistensi Data, Penamaan, & Error Handling
-- **Single Source of Truth:** jadwal operasional, teks menu, daftar kategori, dan ID opsi tidak boleh saling bertentangan antara `.env.example`, `menu.json`, `catalog.json`, dan kode. Hindari duplikasi *magic string* lintas file.
+- **Single Source of Truth:** jadwal operasional, teks menu, daftar kategori, dan ID opsi tidak boleh saling bertentangan antara `src/config.js`, `menu.json`, `catalog.json`, dan kode. Hindari duplikasi *magic string* lintas file.
 - **Fallback Aman:** pengiriman pesan interaktif (`interactive.nativeFlow`) wajib memiliki fallback ke pesan teks bernomor bila gagal, dan kegagalan unduh satu foto produk tidak boleh menghentikan alur atau menjatuhkan proses bot.
 - **Network Safety:** setiap `fetch()` eksternal wajib memakai `AbortController` dengan timeout eksplisit.
 - **Penamaan & Gaya:**

@@ -9,7 +9,6 @@ Reference layout, module contracts, state schemas, and deployment setup.
 ├── menu.json                # Business greeting, menu buttons, RFQ template & confirmation copy
 ├── catalog.json             # Product categories, specs, and verified public image URLs
 ├── ecosystem.config.cjs     # PM2 24/7 config (instances: 1, autorestart: true)
-├── .env.example             # Documented environment template
 ├── src/
 │   ├── constants.js         # Frozen enums: CONTACT_STATUS, MENU_STAGE, MENU_OPTION_ID, CATEGORY_BUTTON_PREFIX
 │   ├── config.js            # Sole process.env reader; validates schedule, menu.json, catalog.json, Firebase settings
