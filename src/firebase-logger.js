@@ -38,6 +38,9 @@ export function createNoopChatLogger() {
     async queryChatLogs() {
       return { logs: [], stats: { total: 0, customer: 0, bot: 0, admin: 0, rfq: 0, uniqueContacts: 0 } };
     },
+    async queryThreadMessages() {
+      return [];
+    },
   };
 }
 
@@ -175,6 +178,45 @@ export function createFirebaseChatLogger(config, { log = console.log } = {}) {
         };
 
         return { logs: filtered, stats };
+      },
+      async queryThreadMessages(contactKey, accountId = '', limit = 100) {
+        if (!contactKey) return [];
+        const snap = await db
+          .collection(collectionName)
+          .orderBy('createdAt', 'desc')
+          .limit(400)
+          .get();
+
+        const matched = [];
+        for (const doc of snap.docs) {
+          const data = doc.data();
+          if (data.contactKey !== contactKey) continue;
+          const docAcct = data.meta?.accountId || 'default';
+          if (accountId && docAcct !== accountId) continue;
+          const createdAtIso =
+            data.createdAtIso ||
+            (typeof data.createdAt?.toDate === 'function'
+              ? data.createdAt.toDate().toISOString()
+              : '');
+          matched.push({
+            id: doc.id,
+            accountId: docAcct,
+            accountLabel: data.meta?.accountLabel || 'WA Utama',
+            contactKey: data.contactKey || '',
+            phoneNumber: data.phoneNumber || '',
+            displayName: data.displayName || '',
+            direction: data.direction || '',
+            senderRole: data.senderRole || '',
+            messageType: data.messageType || '',
+            eventType: data.eventType || '',
+            text: data.text || '',
+            waMessageId: data.waMessageId || '',
+            createdAtIso,
+            meta: data.meta || null,
+          });
+          if (matched.length >= limit) break;
+        }
+        return matched.reverse();
       },
     };
   } catch (err) {

@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import {
+  Inbox,
   Smartphone,
   MessageSquareText,
   SlidersHorizontal,
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 import { api, getStoredToken, setStoredToken } from './api.js';
 import { LoginView } from './components/LoginView.jsx';
+import { InboxTab } from './components/InboxTab.jsx';
 import { ConnectionTab } from './components/ConnectionTab.jsx';
 import { LogsTab } from './components/LogsTab.jsx';
 import { ContactsSettingsTab } from './components/ContactsSettingsTab.jsx';
@@ -17,7 +19,7 @@ import { AdminsTab } from './components/AdminsTab.jsx';
 export default function App() {
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [activeTab, setActiveTab] = useState('connection');
+  const [activeTab, setActiveTab] = useState('inbox');
   const [botStatus, setBotStatus] = useState(null);
 
   const handleLogout = useCallback(() => {
@@ -57,10 +59,11 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     refreshBotStatus();
-    const intervalMs = botStatus?.state === 'connected' ? 8000 : 3000;
+    const anyPendingQr = (botStatus?.accounts || []).some((a) => a.state !== 'connected');
+    const intervalMs = anyPendingQr || botStatus?.state !== 'connected' ? 3000 : 8000;
     const timer = setInterval(refreshBotStatus, intervalMs);
     return () => clearInterval(timer);
-  }, [user, botStatus?.state, refreshBotStatus]);
+  }, [user, botStatus?.state, botStatus?.accounts?.length, refreshBotStatus]);
 
   if (checkingAuth) {
     return (
@@ -79,7 +82,8 @@ export default function App() {
   }
 
   const navItems = [
-    { id: 'connection', label: 'Koneksi & QR WA', icon: Smartphone },
+    { id: 'inbox', label: 'Live Inbox & Kunci Chat', icon: Inbox },
+    { id: 'connection', label: 'Multi-Nomor & QR WA', icon: Smartphone },
     { id: 'logs', label: 'Riwayat Chat & RFQ', icon: MessageSquareText },
     { id: 'controls', label: 'Kontrol Bot & Kontak', icon: SlidersHorizontal },
     ...(user.role === 'super_admin'
@@ -88,6 +92,8 @@ export default function App() {
   ];
 
   const currentNav = navItems.find((n) => n.id === activeTab) || navItems[0];
+  const accounts = botStatus?.accounts || [];
+  const connectedCount = accounts.filter((a) => a.state === 'connected').length;
 
   return (
     <div className="app-layout">
@@ -98,7 +104,7 @@ export default function App() {
           </div>
           <div>
             <strong>CV. Asia Plastik</strong>
-            <span>WA Bot Admin Panel</span>
+            <span>Multi-Admin WA Panel</span>
           </div>
         </div>
 
@@ -137,28 +143,27 @@ export default function App() {
         <header className="topbar">
           <h2>{currentNav.label}</h2>
           <div className="topbar-meta">
-            <span
-              className={`badge ${
-                botStatus?.state === 'connected'
-                  ? 'success'
-                  : botStatus?.state === 'qr'
-                    ? 'warn'
-                    : 'neutral'
-              }`}
-            >
+            <span className={`badge ${connectedCount > 0 ? 'success' : 'warn'}`}>
               <span className="dot" />
-              {botStatus?.state === 'connected'
-                ? `WA Aktif: ${botStatus.connectedPhone}`
-                : botStatus?.state === 'qr'
-                  ? 'Menunggu Scan QR'
-                  : 'Menghubungkan WA...'}
+              {accounts.length > 1
+                ? `WA Terhubung: ${connectedCount}/${accounts.length} Nomor`
+                : botStatus?.state === 'connected'
+                  ? `WA Aktif: ${botStatus.connectedPhone}`
+                  : botStatus?.state === 'qr'
+                    ? 'Menunggu Scan QR'
+                    : 'Menghubungkan WA...'}
             </span>
           </div>
         </header>
 
         <main className="content">
+          {activeTab === 'inbox' && <InboxTab currentUser={user} />}
           {activeTab === 'connection' && (
-            <ConnectionTab botStatus={botStatus} onRefresh={refreshBotStatus} />
+            <ConnectionTab
+              botStatus={botStatus}
+              currentUser={user}
+              onRefresh={refreshBotStatus}
+            />
           )}
           {activeTab === 'logs' && <LogsTab />}
           {activeTab === 'controls' && (

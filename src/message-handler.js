@@ -101,6 +101,8 @@ export function createMessageHandler({
   const inProgressContacts = runtime.inProgressContacts || new Set();
   const pendingMenuTimers = runtime.pendingMenuTimers || new Map();
   const getSocket = runtime.getSocket;
+  const accountId = runtime.accountId || 'default';
+  const accountLabel = runtime.accountLabel || 'WA Utama';
 
   const log = deps.log || ((message) => logInfo(config, message));
   const nowFn = deps.nowFn || (() => new Date());
@@ -109,11 +111,33 @@ export function createMessageHandler({
   const setTimeoutFn = deps.setTimeoutFn || setTimeout;
   const clearTimeoutFn = deps.clearTimeoutFn || clearTimeout;
   const chatLogger = deps.chatLogger || createNoopChatLogger();
+  const onChatActivity = typeof deps.onChatActivity === 'function' ? deps.onChatActivity : null;
 
   let selfMenuStage = null;
 
-  function recordChat(entry) {
-    Promise.resolve(chatLogger.logChat({ ...entry, timestamp: nowFn() })).catch(() => {});
+  function recordChat(entry, replyJid = '') {
+    const now = nowFn();
+    const mergedMeta =
+      accountId !== 'default' || entry.meta
+        ? { accountId, accountLabel, ...(entry.meta || {}) }
+        : undefined;
+    Promise.resolve(
+      chatLogger.logChat({
+        ...entry,
+        ...(mergedMeta ? { meta: mergedMeta } : {}),
+        timestamp: now,
+      })
+    ).catch(() => {});
+
+    if (onChatActivity) {
+      Promise.resolve(
+        onChatActivity({
+          ...entry,
+          replyJid: replyJid || entry.contactKey,
+          timestampIso: now.toISOString(),
+        })
+      ).catch(() => {});
+    }
   }
 
   const trackBotMessage =
@@ -528,17 +552,20 @@ export function createMessageHandler({
     if (!isUserChatMessage(msg)) return;
 
     const adminText = extractMessageText(msg);
-    recordChat({
-      contactKey: contact.contactKey,
-      phoneNumber: contact.phoneNumber,
-      displayName: '',
-      direction: 'outgoing',
-      senderRole: 'admin',
-      messageType: adminText ? 'text' : 'media',
-      eventType: 'admin_reply',
-      text: adminText || '[Media]',
-      waMessageId: msgId || '',
-    });
+    recordChat(
+      {
+        contactKey: contact.contactKey,
+        phoneNumber: contact.phoneNumber,
+        displayName: '',
+        direction: 'outgoing',
+        senderRole: 'admin',
+        messageType: adminText ? 'text' : 'media',
+        eventType: 'admin_reply',
+        text: adminText || '[Media]',
+        waMessageId: msgId || '',
+      },
+      contact.replyJid
+    );
 
     const existing = stateStore.getRecord(contact.contactKey, nowFn());
     const canceledTimer = cancelPendingMenuTimer(contact.contactKey);
@@ -582,18 +609,21 @@ export function createMessageHandler({
     const displayName = extractDisplayName(msg);
     const incoming = extractIncomingSummary(msg, plainText);
     // Catat seluruh pesan masuk pelanggan ke database (termasuk pesan lanjutan saat admin sudah membalas)
-    recordChat({
-      contactKey: contact.contactKey,
-      phoneNumber: contact.phoneNumber,
-      displayName,
-      direction: 'incoming',
-      senderRole: 'customer',
-      messageType: incoming.messageType,
-      eventType: 'customer_message',
-      text: incoming.text,
-      waMessageId: msg.key.id || '',
-      ...(incoming.meta ? { meta: incoming.meta } : {}),
-    });
+    recordChat(
+      {
+        contactKey: contact.contactKey,
+        phoneNumber: contact.phoneNumber,
+        displayName,
+        direction: 'incoming',
+        senderRole: 'customer',
+        messageType: incoming.messageType,
+        eventType: 'customer_message',
+        text: incoming.text,
+        waMessageId: msg.key.id || '',
+        ...(incoming.meta ? { meta: incoming.meta } : {}),
+      },
+      contact.replyJid
+    );
 
     if (inProgressContacts.has(contact.contactKey)) {
       return;

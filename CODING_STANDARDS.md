@@ -18,9 +18,11 @@ Setiap modul di `src/` harus memiliki satu tanggung jawab utama:
 - `src/catalog.js`: pemuatan data katalog produk (`catalog.json`), pencarian kategori, pemformatan teks produk, dan unduh gambar dengan timeout eksplisit.
 - `src/firebase-logger.js`: penyimpanan & query log chat ke Firebase Cloud Firestore secara *non-blocking* dan *fault-tolerant* (jatuh kembali ke *no-op logger* bila nonaktif atau file kredensial belum ada).
 - `src/admin-auth.js`: hashing password (`scrypt`), token sesi bertanda tangan HMAC-SHA256, dan penyimpanan akun multi-admin (`admin_users` di Firestore dengan fallback JSON lokal).
-- `src/api-server.js`: REST API HTTP native (`node:http`) untuk Web Admin Dashboard terpisah (auth, status & ganti nomor WA/QR, kontrol kontak, pengaturan bot, log Firestore + export CSV, dan CRUD multi-admin).
+- `src/inbox-store.js`: penyimpanan thread Shared Live Inbox (`wa_chat_threads`) dan penguncian atomik antar-admin (`claim`, `release`, `transfer`, `takeover`) berbasis Firestore transaction.
+- `src/wa-manager.js`: manajemen multi-nomor WhatsApp (sesi `auth_info/` & `auth_info_accounts/<id>/`, QR per nomor, kirim balasan dari Dashboard, dan kontrol kontak lintas nomor).
+- `src/api-server.js`: REST API HTTP native (`node:http`) untuk Web Admin Dashboard terpisah (auth, multi-nomor WA/QR, Shared Live Inbox + kunci chat, kontrol kontak, pengaturan bot, log Firestore + export CSV, dan CRUD multi-admin).
 - `src/message-handler.js`: orkestrasi alur pesan masuk/keluar, timer menu tertunda, katalog foto, pencatatan log chat, dan self-test; injeksikan dependensi waktu/jaringan (`deps`) agar dapat diuji tanpa koneksi WhatsApp asli.
-- `src/bot.js`: lifecycle koneksi Baileys (QR, `creds.update`, reconnect, `switchAccount`, `shutdown`) serta penyedia `botController` untuk API server.
+- `src/bot.js`: komposisi startup bot (`wa-manager`, `inbox-store`, `firebase-logger`, `admin-auth`, dan `api-server`) beserta graceful shutdown.
 - `dashboard/`: aplikasi frontend React + Vite terpisah untuk Admin Dashboard (dijalankan mandiri di port `5173`, berkomunikasi dengan API bot di port `3001`).
 
 ## 3. Aturan Keamanan & Anti-Ban WhatsApp

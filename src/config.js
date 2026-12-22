@@ -89,6 +89,7 @@ export function loadConfig(env = process.env) {
   const apiHost = (env.API_HOST || '127.0.0.1').trim();
   const apiCorsOrigin = (env.API_CORS_ORIGIN || 'http://localhost:5173').trim();
   const firebaseAdminCollection = (env.FIREBASE_ADMIN_COLLECTION || 'admin_users').trim();
+  const firebaseThreadsCollection = (env.FIREBASE_THREADS_COLLECTION || 'wa_chat_threads').trim();
   const adminSessionSecret = (env.ADMIN_SESSION_SECRET || '').trim();
   const bootstrapAdminUsername = (env.ADMIN_USERNAME || 'superadmin').trim();
   const bootstrapAdminPassword = (env.ADMIN_PASSWORD || 'AsiaPlastik2026!').trim();
@@ -99,6 +100,7 @@ export function loadConfig(env = process.env) {
     authDir: path.join(ROOT_DIR, 'auth_info'),
     stateFile: path.join(ROOT_DIR, 'data', 'daily-state.json'),
     adminUsersFallbackFile: path.join(ROOT_DIR, 'data', 'admin-users.json'),
+    inboxThreadsFallbackFile: path.join(ROOT_DIR, 'data', 'chat-threads.json'),
     sessionSecretFile: path.join(ROOT_DIR, 'data', '.session-secret'),
     qrImagePath: path.join(ROOT_DIR, 'qr.png'),
     menuFile,
@@ -114,6 +116,7 @@ export function loadConfig(env = process.env) {
     firebaseServiceAccountJson,
     firebaseChatCollection,
     firebaseAdminCollection,
+    firebaseThreadsCollection,
     apiEnabled,
     apiPort,
     apiHost,

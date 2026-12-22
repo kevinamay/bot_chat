@@ -3,6 +3,7 @@ dashboard/node_modules/
 dashboard/dist/
 dashboard/.env
 auth_info/
+auth_info_accounts/
 data/
 .env
 qr.png

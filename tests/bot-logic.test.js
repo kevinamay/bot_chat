@@ -10,6 +10,7 @@ import { DailyStateStore } from '../src/state.js';
 import { createMessageHandler } from '../src/message-handler.js';
 import { createFirebaseChatLogger } from '../src/firebase-logger.js';
 import { createAdminStore } from '../src/admin-auth.js';
+import { createInboxStore, makeThreadId } from '../src/inbox-store.js';
 import { createApiServer, formatLogsAsCsv } from '../src/api-server.js';
 import { CONTACT_STATUS, MENU_STAGE } from '../src/constants.js';
 import {
@@ -1143,6 +1144,223 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
       headers: { Authorization: `Bearer ${superToken}` },
     });
     assert.equal(delRes.status, 200);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Shared Live Inbox & Multi-WA: kunci otomatis saat Admin B balas -> Admin A diblokir 409 -> transfer -> Super Admin takeover', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-inbox-lock-test-'));
+  const adminFile = path.join(tmpDir, 'admin-users.json');
+  const threadsFile = path.join(tmpDir, 'chat-threads.json');
+
+  const cfg = loadConfig({ API_CORS_ORIGIN: 'http://localhost:5173' });
+  const adminStore = createAdminStore({
+    db: null,
+    fallbackFile: adminFile,
+    bootstrapUsername: 'superadmin',
+    bootstrapPassword: 'SuperPassword1!',
+    log: () => {},
+  });
+  await adminStore.ensureBootstrapAdmin();
+  const adminA = await adminStore.createAdmin({
+    username: 'admin_a',
+    name: 'Admin A',
+    password: 'PasswordA1!',
+    role: 'admin',
+  });
+  const adminB = await adminStore.createAdmin({
+    username: 'admin_b',
+    name: 'Admin B',
+    password: 'PasswordB1!',
+    role: 'admin',
+  });
+
+  const inboxStore = createInboxStore({
+    db: null,
+    fallbackFile: threadsFile,
+    log: () => {},
+  });
+
+  // Simulasi chat masuk dari pelanggan ke nomor WA kedua ("wa_sales2")
+  const customerJid = '6281333334444@s.whatsapp.net';
+  await inboxStore.recordMessage({
+    accountId: 'wa_sales2',
+    accountLabel: 'WA Sales 2',
+    contactKey: customerJid,
+    replyJid: customerJid,
+    phoneNumber: '6281333334444',
+    displayName: 'Pak Hendra',
+    direction: 'incoming',
+    senderRole: 'customer',
+    eventType: 'customer_message',
+    text: 'Halo, mau pesan jerigen 20L',
+    waMessageId: 'CUST-1',
+  });
+  const threadId = makeThreadId('wa_sales2', customerJid);
+
+  const mockAccounts = [
+    { id: 'default', label: 'WA Utama', isDefault: true, state: 'connected', connectedPhone: '6281000000001' },
+    { id: 'wa_sales2', label: 'WA Sales 2', isDefault: false, state: 'connected', connectedPhone: '6281000000002' },
+  ];
+  const sentReplies = [];
+  const botController = {
+    getStatus: () => ({ ...mockAccounts[0], accounts: mockAccounts }),
+    listAccounts: () => mockAccounts,
+    async addAccount(label) {
+      const created = { id: 'wa_cabang', label, isDefault: false, state: 'qr', connectedPhone: '' };
+      mockAccounts.push(created);
+      return created;
+    },
+    async switchAccount() {},
+    async reconnect() {},
+    async removeAccount(id) {
+      const idx = mockAccounts.findIndex((a) => a.id === id);
+      if (idx >= 0) mockAccounts.splice(idx, 1);
+    },
+    listContacts: () => [],
+    resetContact: () => false,
+    pauseContact: () => {},
+    getSettings: () => serializeBotSettings(cfg),
+    updateSettings: (p) => p,
+    async sendDashboardAdminReply(accountId, payload) {
+      sentReplies.push({ accountId, ...payload });
+      await inboxStore.recordMessage({
+        accountId,
+        accountLabel: 'WA Sales 2',
+        contactKey: payload.contactKey,
+        replyJid: payload.replyJid,
+        phoneNumber: payload.phoneNumber,
+        displayName: payload.displayName,
+        direction: 'outgoing',
+        senderRole: 'admin',
+        eventType: 'admin_reply',
+        text: payload.text,
+        waMessageId: `ADM-SEND-${sentReplies.length}`,
+        adminName: payload.actingUser.name,
+        adminUsername: payload.actingUser.username,
+      });
+      return { waMessageId: `ADM-SEND-${sentReplies.length}` };
+    },
+  };
+
+  const server = createApiServer({
+    config: cfg,
+    adminStore,
+    sessionSecret: 'test-inbox-secret-0123456789abcdef',
+    botController,
+    chatLogger: { enabled: false, async queryChatLogs() { return { logs: [], stats: {} }; } },
+    inboxStore,
+    log: () => {},
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  async function loginAs(username, password) {
+    const res = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    return (await res.json()).token;
+  }
+
+  try {
+    const tokenSuper = await loginAs('superadmin', 'SuperPassword1!');
+    const tokenA = await loginAs('admin_a', 'PasswordA1!');
+    const tokenB = await loginAs('admin_b', 'PasswordB1!');
+
+    // 1) Admin B membalas chat yang masih terbuka -> otomatis terkunci untuk Admin B!
+    const replyB = await fetch(`${baseUrl}/api/inbox/${encodeURIComponent(threadId)}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ text: 'Halo Pak Hendra, dengan Admin B di sini.' }),
+    });
+    assert.equal(replyB.status, 200);
+    const replyBJson = await replyB.json();
+    assert.equal(replyBJson.thread.assignedTo.adminId, adminB.id);
+    assert.equal(sentReplies.length, 1);
+    assert.equal(sentReplies[0].accountId, 'wa_sales2');
+
+    // 2) Admin A mencoba membalas chat yang sudah dikunci Admin B -> DITOLAK 409 Conflict!
+    const replyABlocked = await fetch(`${baseUrl}/api/inbox/${encodeURIComponent(threadId)}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ text: 'Halo, ini Admin A' }),
+    });
+    assert.equal(replyABlocked.status, 409);
+    assert.equal(sentReplies.length, 1);
+
+    // 3) Admin A mencoba melepas kunci milik Admin B -> DITOLAK 403 Forbidden!
+    const releaseABlocked = await fetch(`${baseUrl}/api/inbox/${encodeURIComponent(threadId)}/release`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.equal(releaseABlocked.status, 403);
+
+    // 4) Admin B mentransfer chat ke Admin A -> sekarang Admin A bisa membalas, Admin B diblokir!
+    const transferRes = await fetch(`${baseUrl}/api/inbox/${encodeURIComponent(threadId)}/transfer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ targetAdminId: adminA.id }),
+    });
+    assert.equal(transferRes.status, 200);
+
+    const replyAOk = await fetch(`${baseUrl}/api/inbox/${encodeURIComponent(threadId)}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ text: 'Halo Pak, saya Admin A melanjutkan ya.' }),
+    });
+    assert.equal(replyAOk.status, 200);
+    assert.equal(sentReplies.length, 2);
+
+    const replyBBlocked = await fetch(`${baseUrl}/api/inbox/${encodeURIComponent(threadId)}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ text: 'Coba masuk lagi' }),
+    });
+    assert.equal(replyBBlocked.status, 409);
+
+    // 5) Super Admin melakukan Takeover lalu Release -> chat kembali terbuka
+    const takeoverRes = await fetch(`${baseUrl}/api/inbox/${encodeURIComponent(threadId)}/takeover`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenSuper}` },
+    });
+    assert.equal(takeoverRes.status, 200);
+    assert.equal((await takeoverRes.json()).thread.assignedTo.username, 'superadmin');
+
+    const releaseSuper = await fetch(`${baseUrl}/api/inbox/${encodeURIComponent(threadId)}/release`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenSuper}` },
+    });
+    assert.equal(releaseSuper.status, 200);
+    assert.equal((await releaseSuper.json()).thread.assignedTo, null);
+
+    // 6) Multi-WA API: Super Admin bisa tambah & hapus jalur WA baru, Admin biasa ditolak 403
+    const addForbidden = await fetch(`${baseUrl}/api/wa-accounts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ label: 'WA Cabang' }),
+    });
+    assert.equal(addForbidden.status, 403);
+
+    const addOk = await fetch(`${baseUrl}/api/wa-accounts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSuper}` },
+      body: JSON.stringify({ label: 'WA Cabang' }),
+    });
+    assert.equal(addOk.status, 201);
+    assert.equal((await addOk.json()).accounts.length, 3);
+
+    const removeOk = await fetch(`${baseUrl}/api/wa-accounts/wa_cabang`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenSuper}` },
+    });
+    assert.equal(removeOk.status, 200);
+    assert.equal((await removeOk.json()).accounts.length, 2);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tmpDir, { recursive: true, force: true });

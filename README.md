@@ -57,11 +57,12 @@ Edit `.env` lalu restart bot (`Ctrl + C` lalu `npm start`):
 5. Setiap pesan masuk pelanggan, balasan bot (sambutan awal, menu otomatis, balasan menu, foto produk, konfirmasi RFQ), dan balasan manual admin akan otomatis tersimpan di collection `wa_chat_logs` dengan field: `contactKey`, `phoneNumber`, `displayName`, `direction` (`incoming`/`outgoing`), `senderRole` (`customer`/`bot`/`admin`), `messageType`, `eventType`, `text`, `waMessageId`, `dateKey`, `createdAt`, `createdAtIso`, dan `meta`.
 
 ### 3. Web Admin Dashboard (Aplikasi Terpisah di `dashboard/`)
-Proyek ini menyediakan **Web Admin Dashboard (React + Vite)** terpisah yang terhubung ke REST API bot (`http://127.0.0.1:3001`) dengan 4 modul utama:
-1. **Koneksi & Ganti Nomor WA:** pantau status WA, tampilkan QR Code langsung di browser, dan klik **Ganti / Putuskan Nomor WA** untuk mengganti HP admin tanpa hapus folder manual.
-2. **Riwayat Chat & Form RFQ (Firestore):** cari/filter seluruh log chat (`wa_chat_logs`) + **Export CSV (Excel)**.
-3. **Kontrol Bot & Kontak:** lihat kontak hari ini, reset/aktifkan bot lagi untuk nomor yang terkena `admin_paused`, dan ubah jadwal/jeda menu langsung dari web.
-4. **Manajemen Akses Multi-Admin:** login dengan role `super_admin` & `admin`, tersimpan di Firestore collection `admin_users` (akun Super Admin awal dibuat otomatis dari `ADMIN_USERNAME` & `ADMIN_PASSWORD` di `.env`, default `superadmin` / `AsiaPlastik2026!`).
+Proyek ini menyediakan **Web Admin Dashboard (React + Vite)** terpisah yang terhubung ke REST API bot (`http://127.0.0.1:3001`) dengan 5 modul utama:
+1. **Live Inbox & Kunci Chat Antar-Admin:** semua chat dari seluruh nomor WA masuk ke 1 antrean bersama. Selama terbuka, admin mana pun dapat membalas; begitu **Admin B** mengambil/membalas, chat otomatis **dikunci atomik di Firestore (`wa_chat_threads`)** sehingga **Admin A** tidak bisa ikut membalas (hanya baca), kecuali dilepas/ditransfer oleh Admin B atau diambil alih (**Takeover**) oleh **Super Admin**.
+2. **Multi-Nomor & QR WA:** kelola 1 atau banyak nomor WhatsApp sekaligus (masing-masing scan QR sendiri langsung di web), ganti nomor tanpa hapus folder manual, atau tambah jalur WA baru (khusus Super Admin).
+3. **Riwayat Chat & Form RFQ (Firestore):** cari/filter seluruh log chat (`wa_chat_logs`) + **Export CSV (Excel)**.
+4. **Kontrol Bot & Kontak:** lihat kontak hari ini di semua jalur WA, reset/aktifkan bot lagi untuk nomor yang terkena `admin_paused`, dan ubah jadwal/jeda menu langsung dari web.
+5. **Manajemen Akses Multi-Admin:** login dengan role `super_admin` & `admin`, tersimpan di Firestore collection `admin_users` (akun Super Admin awal dibuat otomatis dari `ADMIN_USERNAME` & `ADMIN_PASSWORD` di `.env`, default `superadmin` / `AsiaPlastik2026!`).
 
 Cara menjalankan kedua server secara lokal:
 ```powershell

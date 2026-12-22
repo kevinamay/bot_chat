@@ -50,11 +50,11 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
     loadAll();
   }, [loadAll]);
 
-  async function handleResetContact(contactKey) {
+  async function handleResetContact(contactKey, accountId) {
     setError('');
     setNotice('');
     try {
-      const res = await api.resetContact(contactKey);
+      const res = await api.resetContact(contactKey, accountId);
       setContacts(res.contacts || []);
       setNotice(`Kontak ${contactKey} di-reset — bot akan membalas lagi saat pelanggan chat.`);
     } catch (err) {
@@ -62,11 +62,11 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
     }
   }
 
-  async function handlePauseContact(contactKey) {
+  async function handlePauseContact(contactKey, accountId) {
     setError('');
     setNotice('');
     try {
-      const res = await api.pauseContact(contactKey);
+      const res = await api.pauseContact(contactKey, accountId);
       setContacts(res.contacts || []);
       setNotice(`Bot di-pause manual untuk ${contactKey} sampai jam 00:00.`);
     } catch (err) {
@@ -160,11 +160,12 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
                 contacts.map((c) => {
                   const isPaused = c.status === 'admin_paused';
                   return (
-                    <tr key={c.contactKey}>
+                    <tr key={`${c.accountId || 'default'}-${c.contactKey}`}>
                       <td>
                         <strong>{c.displayName || c.phoneNumber || c.contactKey}</strong>
                         <div className="muted" style={{ fontSize: 12 }}>
-                          {c.phoneNumber || c.contactKey}
+                          {c.phoneNumber || c.contactKey}{' '}
+                          {c.accountLabel ? `• ${c.accountLabel}` : ''}
                         </div>
                       </td>
                       <td>
@@ -184,14 +185,14 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           <button
                             className="btn btn-outline btn-sm"
-                            onClick={() => handleResetContact(c.contactKey)}
+                            onClick={() => handleResetContact(c.contactKey, c.accountId)}
                           >
                             <RotateCcw size={13} /> Aktifkan Bot Lagi
                           </button>
                           {!isPaused && (
                             <button
                               className="btn btn-outline btn-sm"
-                              onClick={() => handlePauseContact(c.contactKey)}
+                              onClick={() => handlePauseContact(c.contactKey, c.accountId)}
                             >
                               <PauseCircle size={13} /> Pause Bot
                             </button>

@@ -62,13 +62,45 @@ export const api = {
     apiRequest('/api/auth/login', { method: 'POST', body: { username, password }, token: '' }),
   me: () => apiRequest('/api/auth/me'),
   getBotStatus: () => apiRequest('/api/bot/status'),
-  switchWaAccount: () => apiRequest('/api/bot/switch-account', { method: 'POST' }),
-  reconnectWa: () => apiRequest('/api/bot/reconnect', { method: 'POST' }),
+  switchWaAccount: (accountId = 'default') =>
+    apiRequest(`/api/wa-accounts/${encodeURIComponent(accountId)}/switch`, { method: 'POST' }),
+  reconnectWa: (accountId = 'default') =>
+    apiRequest(`/api/wa-accounts/${encodeURIComponent(accountId)}/reconnect`, { method: 'POST' }),
+  getWaAccounts: () => apiRequest('/api/wa-accounts'),
+  addWaAccount: (label) => apiRequest('/api/wa-accounts', { method: 'POST', body: { label } }),
+  removeWaAccount: (accountId) =>
+    apiRequest(`/api/wa-accounts/${encodeURIComponent(accountId)}`, { method: 'DELETE' }),
+  getInbox: (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.status) params.set('status', filters.status);
+    if (filters.accountId) params.set('accountId', filters.accountId);
+    if (filters.assignedTo) params.set('assignedTo', filters.assignedTo);
+    if (filters.search) params.set('search', filters.search);
+    return apiRequest(`/api/inbox?${params.toString()}`);
+  },
+  getThreadMessages: (threadId) =>
+    apiRequest(`/api/inbox/${encodeURIComponent(threadId)}/messages`),
+  claimThread: (threadId) =>
+    apiRequest(`/api/inbox/${encodeURIComponent(threadId)}/claim`, { method: 'POST' }),
+  releaseThread: (threadId) =>
+    apiRequest(`/api/inbox/${encodeURIComponent(threadId)}/release`, { method: 'POST' }),
+  transferThread: (threadId, targetAdminId) =>
+    apiRequest(`/api/inbox/${encodeURIComponent(threadId)}/transfer`, {
+      method: 'POST',
+      body: { targetAdminId },
+    }),
+  takeoverThread: (threadId) =>
+    apiRequest(`/api/inbox/${encodeURIComponent(threadId)}/takeover`, { method: 'POST' }),
+  replyThread: (threadId, text) =>
+    apiRequest(`/api/inbox/${encodeURIComponent(threadId)}/reply`, {
+      method: 'POST',
+      body: { text },
+    }),
   getContacts: () => apiRequest('/api/contacts'),
-  resetContact: (contactKey) =>
-    apiRequest('/api/contacts/reset', { method: 'POST', body: { contactKey } }),
-  pauseContact: (contactKey) =>
-    apiRequest('/api/contacts/pause', { method: 'POST', body: { contactKey } }),
+  resetContact: (contactKey, accountId = 'default') =>
+    apiRequest('/api/contacts/reset', { method: 'POST', body: { contactKey, accountId } }),
+  pauseContact: (contactKey, accountId = 'default') =>
+    apiRequest('/api/contacts/pause', { method: 'POST', body: { contactKey, accountId } }),
   getLogs: (filters = {}) => {
     const params = new URLSearchParams();
     params.set('limit', String(filters.limit || 200));
