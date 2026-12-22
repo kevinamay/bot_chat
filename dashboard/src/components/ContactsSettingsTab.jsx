@@ -3,7 +3,6 @@ import {
   Users,
   SlidersHorizontal,
   RotateCcw,
-  PauseCircle,
   Save,
   CheckCircle2,
   AlertCircle,
@@ -25,7 +24,6 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
   const isSuperAdmin = currentUser?.role === 'super_admin';
   const [contacts, setContacts] = useState([]);
   const [settings, setSettings] = useState(null);
-  const [ignoreText, setIgnoreText] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
@@ -38,7 +36,6 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
       const [cRes, sRes] = await Promise.all([api.getContacts(), api.getSettings()]);
       setContacts(cRes.contacts || []);
       setSettings(sRes.settings);
-      setIgnoreText((sRes.settings?.ignoreNumbers || []).join(', '));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -57,18 +54,6 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
       const res = await api.resetContact(contactKey, accountId);
       setContacts(res.contacts || []);
       setNotice(`Kontak ${contactKey} di-reset — bot akan membalas lagi saat pelanggan chat.`);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  async function handlePauseContact(contactKey, accountId) {
-    setError('');
-    setNotice('');
-    try {
-      const res = await api.pauseContact(contactKey, accountId);
-      setContacts(res.contacts || []);
-      setNotice(`Bot di-pause manual untuk ${contactKey} sampai jam 00:00.`);
     } catch (err) {
       setError(err.message);
     }
@@ -93,12 +78,13 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
     setNotice('');
     try {
       const res = await api.updateSettings({
-        ...settings,
-        ignoreNumbers: ignoreText,
+        workDays: settings.workDays,
+        workStart: settings.workStart,
+        workEnd: settings.workEnd,
+        menuDelaySeconds: settings.menuDelaySeconds,
       });
       setSettings(res.settings);
-      setIgnoreText((res.settings.ignoreNumbers || []).join(', '));
-      setNotice('Pengaturan bot berhasil disimpan dan langsung berlaku (tanpa restart)!');
+      setNotice('Pengaturan jadwal & jeda menu berhasil disimpan dan langsung berlaku!');
       if (onBotStatusChange) onBotStatusChange();
     } catch (err) {
       setError(err.message);
@@ -122,11 +108,11 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
         </div>
       )}
 
-      {/* --- Section 1: Daily Contacts & Auto-Pause Control --- */}
+      {/* --- Section 1: Daily Contacts & Reset Auto-Pause --- */}
       <div className="card">
         <div className="card-header">
           <h3>
-            <Users size={18} /> Kontrol Kontak Hari Ini (Auto-Pause & Reset Bot)
+            <Users size={18} /> Kontrol Kontak Hari Ini (Reset Auto-Pause)
           </h3>
           <button className="btn btn-outline btn-sm" onClick={loadAll} disabled={loading}>
             <RefreshCw size={14} /> Refresh
@@ -182,22 +168,12 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
                           : '-'}
                       </td>
                       <td>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button
-                            className="btn btn-outline btn-sm"
-                            onClick={() => handleResetContact(c.contactKey, c.accountId)}
-                          >
-                            <RotateCcw size={13} /> Aktifkan Bot Lagi
-                          </button>
-                          {!isPaused && (
-                            <button
-                              className="btn btn-outline btn-sm"
-                              onClick={() => handlePauseContact(c.contactKey, c.accountId)}
-                            >
-                              <PauseCircle size={13} /> Pause Bot
-                            </button>
-                          )}
-                        </div>
+                        <button
+                          className="btn btn-outline btn-sm"
+                          onClick={() => handleResetContact(c.contactKey, c.accountId)}
+                        >
+                          <RotateCcw size={13} /> Aktifkan Bot Lagi
+                        </button>
                       </td>
                     </tr>
                   );
@@ -208,12 +184,12 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
         </div>
       </div>
 
-      {/* --- Section 2: Bot Settings --- */}
+      {/* --- Section 2: Schedule & Menu Delay Settings --- */}
       {settings && (
         <div className="card">
           <div className="card-header">
             <h3>
-              <SlidersHorizontal size={18} /> Pengaturan Jadwal & Menu Bot
+              <SlidersHorizontal size={18} /> Pengaturan Jadwal Kerja & Jeda Menu
             </h3>
             {!isSuperAdmin && <span className="badge neutral">Hanya Baca (Khusus Super Admin)</span>}
           </div>
@@ -262,84 +238,24 @@ export function ContactsSettingsTab({ currentUser, onBotStatusChange }) {
               </div>
             </div>
 
-            <div className="grid-2">
-              <div className="field">
-                <label>Jeda Menu Interaktif Otomatis (detik)</label>
-                <input
-                  className="input"
-                  type="number"
-                  min={0}
-                  max={3600}
-                  value={settings.menuDelaySeconds}
-                  onChange={(e) =>
-                    setSettings({ ...settings, menuDelaySeconds: Number(e.target.value) })
-                  }
-                  disabled={!isSuperAdmin}
-                />
-              </div>
-              <div className="field">
-                <label>Maksimal Foto per Kategori (0 = Kirim Semua)</label>
-                <input
-                  className="input"
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={settings.maxPhotosPerCategory}
-                  onChange={(e) =>
-                    setSettings({ ...settings, maxPhotosPerCategory: Number(e.target.value) })
-                  }
-                  disabled={!isSuperAdmin}
-                />
-              </div>
-            </div>
-
-            <div className="field">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(settings.menuEnabled)}
-                  onChange={(e) => setSettings({ ...settings, menuEnabled: e.target.checked })}
-                  disabled={!isSuperAdmin}
-                />
-                Aktifkan Menu Tombol Interaktif (Tahap 2)
-              </label>
-            </div>
-
-            <div className="field">
-              <label>Pesan Sambutan Jam Kerja (Tahap 1)</label>
-              <textarea
-                className="textarea"
-                value={settings.workHoursMessage}
-                onChange={(e) => setSettings({ ...settings, workHoursMessage: e.target.value })}
-                disabled={!isSuperAdmin}
-              />
-            </div>
-
-            <div className="field">
-              <label>Pesan Sambutan Luar Jam Kerja</label>
-              <textarea
-                className="textarea"
-                value={settings.afterHoursMessage}
-                onChange={(e) => setSettings({ ...settings, afterHoursMessage: e.target.value })}
-                disabled={!isSuperAdmin}
-              />
-            </div>
-
-            <div className="field">
-              <label>Nomor Pengecualian (pisahkan koma, contoh: 62812xxx, 62857xxx)</label>
+            <div className="field" style={{ maxWidth: 340 }}>
+              <label>Jeda Menu Interaktif Otomatis (detik)</label>
               <input
                 className="input"
-                type="text"
-                value={ignoreText}
-                onChange={(e) => setIgnoreText(e.target.value)}
-                placeholder="Kosongkan agar bot membalas semua chat pribadi"
+                type="number"
+                min={0}
+                max={3600}
+                value={settings.menuDelaySeconds}
+                onChange={(e) =>
+                  setSettings({ ...settings, menuDelaySeconds: Number(e.target.value) })
+                }
                 disabled={!isSuperAdmin}
               />
             </div>
 
             {isSuperAdmin && (
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                <Save size={15} /> {saving ? 'Menyimpan...' : 'Simpan Pengaturan Bot'}
+                <Save size={15} /> {saving ? 'Menyimpan...' : 'Simpan Pengaturan Jadwal'}
               </button>
             )}
           </form>

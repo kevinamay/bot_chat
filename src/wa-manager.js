@@ -534,17 +534,6 @@ export function createWaAccountManager({
     return session.stateStore.resetContact(contactKey, new Date());
   }
 
-  function pauseContact(contactKey, accountId = 'default') {
-    const session = sessions.get(accountId) || sessions.get('default');
-    if (!session) return;
-    const timer = session.pendingMenuTimers.get(contactKey);
-    if (timer) {
-      clearTimeout(timer);
-      session.pendingMenuTimers.delete(contactKey);
-    }
-    session.stateStore.markAdminPaused(contactKey, new Date());
-  }
-
   async function sendDashboardAdminReply(accountId, payload) {
     const session = sessions.get(accountId || 'default');
     if (!session) {
@@ -571,7 +560,6 @@ export function createWaAccountManager({
     removeAccount,
     listAllContacts,
     resetContact,
-    pauseContact,
     sendDashboardAdminReply,
     shutdownAll,
   };

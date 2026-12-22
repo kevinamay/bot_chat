@@ -19,7 +19,7 @@ Setiap modul di `src/` harus memiliki satu tanggung jawab utama:
 - `src/menu.js`: seluruh pembuatan payload interaktif (`interactive.nativeFlow`), pengiriman dengan fallback teks (`sendWithFallback`), dan pencocokan klik tombol/teks menu.
 - `src/catalog.js`: pemuatan data katalog produk (`catalog.json`), pencarian kategori, pemformatan teks produk, dan unduh gambar dengan timeout eksplisit.
 - `src/firebase-logger.js`: penyimpanan & query log chat ke Firebase Cloud Firestore secara *non-blocking* dan *fault-tolerant* (jatuh kembali ke *no-op logger* bila nonaktif atau file kredensial belum ada).
-- `src/admin-auth.js`: hashing password (`scrypt`), token sesi bertanda tangan HMAC-SHA256, dan penyimpanan akun multi-admin (`admin_users` di Firestore dengan fallback JSON lokal).
+- `src/admin-auth.js`: hashing password (`scrypt`), token sesi bertanda tangan HMAC-SHA256, dan penyimpanan akun multi-admin di Firestore (`admin_users`).
 - `src/inbox-store.js`: penyimpanan thread Shared Live Inbox (`wa_chat_threads`) dan penguncian atomik antar-admin (`claim`, `release`, `transfer`, `takeover`) berbasis Firestore transaction.
 - `src/wa-manager.js`: manajemen multi-nomor WhatsApp (sesi `auth_info/` & `auth_info_accounts/<id>/`, QR per nomor, kirim balasan dari Dashboard, dan kontrol kontak lintas nomor).
 - `src/api-server.js` & `src/routes/`: REST API HTTP native (`node:http`) yang dipisah per domain (`admin-routes.js`, `inbox-routes.js`, `bot-routes.js`) untuk Web Admin Dashboard terpisah.

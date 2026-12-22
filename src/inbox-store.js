@@ -1,4 +1,3 @@
-import { readJsonFile, writeJsonAtomic } from './file-utils.js';
 import {
   BadRequestError,
   ForbiddenError,
@@ -37,33 +36,25 @@ function buildNextThreadRecord(prev, incoming) {
 }
 
 /**
- * Mengelola daftar percakapan (Shared Live Inbox) & kunci akses balas antar admin (claim / lock / release / transfer / takeover).
- * Menggunakan Firestore transaction bila Firestore aktif agar 2 admin tidak bisa mengklaim chat yang sama di milidetik bersamaan,
- * dengan fallback file JSON lokal untuk mode offline & unit test.
+ * Mengelola daftar percakapan (Shared Live Inbox) & kunci akses balas antar-admin di Firebase Cloud Firestore.
+ * Menggunakan Firestore transaction agar 2 admin tidak bisa mengklaim chat yang sama secara bersamaan.
  */
 export function createInboxStore({
-  db = null,
+  db,
   collectionName = 'wa_chat_threads',
-  fallbackFile = '',
   log = console.log,
 } = {}) {
-  // Buffer pesan lokal per thread agar tampilan chat tetap responsif saat Firestore nonaktif
-  const localMessagesByThread = new Map();
-
-  function readLocalThreads() {
-    const parsed = readJsonFile(fallbackFile, {});
-    return parsed && typeof parsed === 'object' ? parsed : {};
+  if (!db) {
+    throw new Error('Firebase Firestore (db) wajib aktif untuk Shared Live Inbox.');
   }
 
-  function writeLocalThreads(mapObj) {
-    writeJsonAtomic(fallbackFile, mapObj);
-  }
+  const recentMessagesByThread = new Map();
 
-  function appendLocalMessage(threadId, entry) {
-    const list = localMessagesByThread.get(threadId) || [];
+  function appendRecentMessage(threadId, entry) {
+    const list = recentMessagesByThread.get(threadId) || [];
     list.push(entry);
     if (list.length > 100) list.shift();
-    localMessagesByThread.set(threadId, list);
+    recentMessagesByThread.set(threadId, list);
   }
 
   async function recordMessage({
@@ -85,7 +76,7 @@ export function createInboxStore({
     if (!contactKey) return null;
     const threadId = makeThreadId(accountId, contactKey);
 
-    appendLocalMessage(threadId, {
+    appendRecentMessage(threadId, {
       id: waMessageId || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       accountId,
       accountLabel,
@@ -98,7 +89,9 @@ export function createInboxStore({
       text: String(text || '').slice(0, 4000),
       waMessageId,
       createdAtIso: timestampIso,
-      meta: adminUsername ? { adminName, adminUsername, accountId, accountLabel } : { accountId, accountLabel },
+      meta: adminUsername
+        ? { adminName, adminUsername, accountId, accountLabel }
+        : { accountId, accountLabel },
     });
 
     const preview = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 180);
@@ -116,22 +109,14 @@ export function createInboxStore({
     };
 
     try {
-      if (db) {
-        const ref = db.collection(collectionName).doc(threadId);
-        return await db.runTransaction(async (tx) => {
-          const snap = await tx.get(ref);
-          const prev = snap.exists ? snap.data() : null;
-          const next = buildNextThreadRecord(prev, incoming);
-          tx.set(ref, next, { merge: true });
-          return next;
-        });
-      }
-
-      const mapObj = readLocalThreads();
-      const next = buildNextThreadRecord(mapObj[threadId] || null, incoming);
-      mapObj[threadId] = next;
-      writeLocalThreads(mapObj);
-      return next;
+      const ref = db.collection(collectionName).doc(threadId);
+      return await db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const prev = snap.exists ? snap.data() : null;
+        const next = buildNextThreadRecord(prev, incoming);
+        tx.set(ref, next, { merge: true });
+        return next;
+      });
     } catch (err) {
       log(`[INBOX] Gagal memperbarui thread ${threadId}: ${err?.message || err}`);
       return null;
@@ -139,13 +124,8 @@ export function createInboxStore({
   }
 
   async function listThreads({ status = '', accountId = '', assignedToId = '', search = '' } = {}) {
-    let items = [];
-    if (db) {
-      const snap = await db.collection(collectionName).get();
-      items = snap.docs.map((d) => ({ threadId: d.id, ...d.data() }));
-    } else {
-      items = Object.values(readLocalThreads());
-    }
+    const snap = await db.collection(collectionName).get();
+    const items = snap.docs.map((d) => ({ threadId: d.id, ...d.data() }));
 
     const q = String(search || '').trim().toLowerCase();
     return items
@@ -164,41 +144,26 @@ export function createInboxStore({
   }
 
   async function getThread(threadId) {
-    if (db) {
-      const snap = await db.collection(collectionName).doc(threadId).get();
-      return snap.exists ? { threadId: snap.id, ...snap.data() } : null;
-    }
-    return readLocalThreads()[threadId] || null;
+    const snap = await db.collection(collectionName).doc(threadId).get();
+    return snap.exists ? { threadId: snap.id, ...snap.data() } : null;
   }
 
   function getLocalMessages(threadId) {
-    return localMessagesByThread.get(threadId) || [];
+    return recentMessagesByThread.get(threadId) || [];
   }
 
   async function mutateThreadAtomically(threadId, mutator) {
-    if (db) {
-      const ref = db.collection(collectionName).doc(threadId);
-      return await db.runTransaction(async (tx) => {
-        const snap = await tx.get(ref);
-        if (!snap.exists) {
-          throw new NotFoundError('Percakapan tidak ditemukan.');
-        }
-        const current = { threadId: snap.id, ...snap.data() };
-        const updated = mutator(current);
-        tx.set(ref, updated, { merge: true });
-        return updated;
-      });
-    }
-
-    const mapObj = readLocalThreads();
-    const current = mapObj[threadId];
-    if (!current) {
-      throw new NotFoundError('Percakapan tidak ditemukan.');
-    }
-    const updated = mutator({ ...current });
-    mapObj[threadId] = updated;
-    writeLocalThreads(mapObj);
-    return updated;
+    const ref = db.collection(collectionName).doc(threadId);
+    return await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) {
+        throw new NotFoundError('Percakapan tidak ditemukan.');
+      }
+      const current = { threadId: snap.id, ...snap.data() };
+      const updated = mutator(current);
+      tx.set(ref, updated, { merge: true });
+      return updated;
+    });
   }
 
   function buildAssigned(user) {
@@ -281,16 +246,12 @@ export function createInboxStore({
     }));
   }
 
-  /**
-   * Memastikan admin berhak membalas thread ini. Jika thread masih terbuka, otomatis dikunci untuk admin ini.
-   * Jika sedang dikunci admin lain, melempar LockConflictError (HTTP 409).
-   */
   async function assertAndLockForReply(threadId, user) {
     return await claimThread(threadId, user);
   }
 
   return {
-    storageMode: db ? 'firestore' : 'local',
+    storageMode: 'firestore',
     recordMessage,
     listThreads,
     getThread,

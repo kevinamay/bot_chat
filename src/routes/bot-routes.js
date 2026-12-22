@@ -136,28 +136,6 @@ export async function handleBotRoutes(ctx) {
     return true;
   }
 
-  if (req.method === 'POST' && pathname === '/api/bot/switch-account') {
-    const body = await readJsonBody(req);
-    const accountId = body.accountId || 'default';
-    log(`[API] ${currentUser.username} meminta ganti / putuskan nomor WA (${accountId}).`);
-    await botController.switchAccount(accountId);
-    sendJson(res, 200, {
-      ok: true,
-      message: 'Sesi nomor lama dihapus. QR Code baru sedang disiapkan...',
-      status: botController.getStatus(),
-    });
-    return true;
-  }
-
-  if (req.method === 'POST' && pathname === '/api/bot/reconnect') {
-    const body = await readJsonBody(req);
-    const accountId = body.accountId || 'default';
-    log(`[API] ${currentUser.username} meminta reconnect WhatsApp (${accountId}).`);
-    await botController.reconnect(accountId);
-    sendJson(res, 200, { ok: true, status: botController.getStatus() });
-    return true;
-  }
-
   // --- Multi-Nomor WhatsApp Accounts ---
   if (req.method === 'GET' && pathname === '/api/wa-accounts') {
     const accounts =
@@ -211,14 +189,6 @@ export async function handleBotRoutes(ctx) {
     if (!body.contactKey) throw new BadRequestError('contactKey wajib diisi.');
     const deleted = botController.resetContact(String(body.contactKey), body.accountId || 'default');
     sendJson(res, 200, { ok: true, deleted, contacts: botController.listContacts() });
-    return true;
-  }
-
-  if (req.method === 'POST' && pathname === '/api/contacts/pause') {
-    const body = await readJsonBody(req);
-    if (!body.contactKey) throw new BadRequestError('contactKey wajib diisi.');
-    botController.pauseContact(String(body.contactKey), body.accountId || 'default');
-    sendJson(res, 200, { ok: true, contacts: botController.listContacts() });
     return true;
   }
 

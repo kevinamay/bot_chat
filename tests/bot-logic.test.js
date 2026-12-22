@@ -942,10 +942,66 @@ test('Firebase chat logger: catat seluruh chat masuk, balasan bot, balasan admin
   }
 });
 
+function createInMemoryFirestoreDb() {
+  const collections = new Map();
+  function getCol(name) {
+    if (!collections.has(name)) collections.set(name, new Map());
+    return collections.get(name);
+  }
+  function makeDocRef(colName, id) {
+    return {
+      colName,
+      id,
+      async get() {
+        const col = getCol(colName);
+        if (!col.has(id)) return { exists: false, id, data: () => undefined };
+        const value = structuredClone(col.get(id));
+        return { exists: true, id, data: () => value };
+      },
+      async set(fields, options = {}) {
+        const col = getCol(colName);
+        const prev = options.merge && col.has(id) ? col.get(id) : {};
+        col.set(id, structuredClone({ ...prev, ...fields }));
+      },
+      async delete() {
+        getCol(colName).delete(id);
+      },
+    };
+  }
+  return {
+    collection(colName) {
+      return {
+        doc(id) {
+          return makeDocRef(colName, id);
+        },
+        async get() {
+          const col = getCol(colName);
+          return {
+            docs: [...col.entries()].map(([id, val]) => ({
+              id,
+              data: () => structuredClone(val),
+            })),
+          };
+        },
+      };
+    },
+    async runTransaction(fn) {
+      const tx = {
+        get: (ref) => ref.get(),
+        set: (ref, fields, options) => {
+          const col = getCol(ref.colName);
+          const prev = options?.merge && col.has(ref.id) ? col.get(ref.id) : {};
+          col.set(ref.id, structuredClone({ ...prev, ...fields }));
+        },
+      };
+      return await fn(tx);
+    },
+  };
+}
+
 test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kontak reset, switch WA, settings, dan export CSV', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-api-test-'));
   const statePath = path.join(tmpDir, 'daily-state.json');
-  const adminFile = path.join(tmpDir, 'admin-users.json');
   const envFile = path.join(tmpDir, '.env');
   fs.writeFileSync(envFile, 'WORK_START=08:00\nWORK_END=16:30\nMENU_DELAY_SECONDS=120\n', 'utf8');
 
@@ -967,9 +1023,9 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
   });
   stateStore.markAdminPaused('6281111111111@s.whatsapp.net', fixedNow);
 
+  const memDb = createInMemoryFirestoreDb();
   const adminStore = createAdminStore({
-    db: null,
-    fallbackFile: adminFile,
+    db: memDb,
     bootstrapUsername: 'superadmin',
     bootstrapPassword: 'PasswordKuat123!',
     log: () => {},
@@ -988,13 +1044,22 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
       firebaseCollection: 'wa_chat_logs',
       settings: serializeBotSettings(cfg),
     }),
+    listAccounts: () => [
+      {
+        id: 'default',
+        label: 'WA Utama',
+        isDefault: true,
+        state: switchedCount > 0 ? 'qr' : 'connected',
+        connectedPhone: switchedCount > 0 ? '' : '6281000000000',
+        qrDataUrl: switchedCount > 0 ? 'data:image/png;base64,FAKEQR' : '',
+      },
+    ],
     async switchAccount() {
       switchedCount++;
     },
     async reconnect() {},
     listContacts: () => stateStore.listContacts(fixedNow),
     resetContact: (key) => stateStore.resetContact(key, fixedNow),
-    pauseContact: (key) => stateStore.markAdminPaused(key, fixedNow),
     getSettings: () => serializeBotSettings(cfg),
     updateSettings: (patch) => updateBotSettings(cfg, patch, { persistToEnv: true }),
   };
@@ -1104,15 +1169,28 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
     assert.equal(resetRes.status, 200);
     assert.equal((await resetRes.json()).contacts.length, 0);
 
-    // 6) Ganti nomor WA -> memicu switchAccount & mengembalikan QR baru
-    const switchRes = await fetch(`${baseUrl}/api/bot/switch-account`, {
+    // 6) Ganti nomor WA melalui endpoint kanonik -> memicu switchAccount & mengembalikan QR baru
+    const switchRes = await fetch(`${baseUrl}/api/wa-accounts/default/switch`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(switchRes.status, 200);
     const switchJson = await switchRes.json();
-    assert.equal(switchJson.status.state, 'qr');
-    assert.match(switchJson.status.qrDataUrl, /^data:image\/png;base64,/);
+    assert.equal(switchJson.accounts[0].state, 'qr');
+    assert.match(switchJson.accounts[0].qrDataUrl, /^data:image\/png;base64,/);
+
+    // Endpoint scope-creep & legacy duplikat sudah dihapus (404)
+    const removedPauseRes = await fetch(`${baseUrl}/api/contacts/pause`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ contactKey: '6281111111111@s.whatsapp.net' }),
+    });
+    assert.equal(removedPauseRes.status, 404);
+    const removedLegacySwitch = await fetch(`${baseUrl}/api/bot/switch-account`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(removedLegacySwitch.status, 404);
 
     // 7) Super Admin update settings -> tersimpan ke .env dan langsung aktif
     const settingsRes = await fetch(`${baseUrl}/api/settings`, {
@@ -1157,14 +1235,10 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
 });
 
 test('Shared Live Inbox & Multi-WA: kunci otomatis saat Admin B balas -> Admin A diblokir 409 -> transfer -> Super Admin takeover', async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-inbox-lock-test-'));
-  const adminFile = path.join(tmpDir, 'admin-users.json');
-  const threadsFile = path.join(tmpDir, 'chat-threads.json');
-
   const cfg = loadConfig({ API_CORS_ORIGIN: 'http://localhost:5173' });
+  const memDb = createInMemoryFirestoreDb();
   const adminStore = createAdminStore({
-    db: null,
-    fallbackFile: adminFile,
+    db: memDb,
     bootstrapUsername: 'superadmin',
     bootstrapPassword: 'SuperPassword1!',
     log: () => {},
@@ -1184,8 +1258,7 @@ test('Shared Live Inbox & Multi-WA: kunci otomatis saat Admin B balas -> Admin A
   });
 
   const inboxStore = createInboxStore({
-    db: null,
-    fallbackFile: threadsFile,
+    db: memDb,
     log: () => {},
   });
 
@@ -1369,7 +1442,6 @@ test('Shared Live Inbox & Multi-WA: kunci otomatis saat Admin B balas -> Admin A
     assert.equal((await removeOk.json()).accounts.length, 2);
   } finally {
     await new Promise((resolve) => server.close(resolve));
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
 
@@ -1393,8 +1465,7 @@ test('src/wa-manager.js: registry multi-WA, batas 10 akun, proteksi hapus defaul
       },
     };
     const inboxStore = createInboxStore({
-      db: null,
-      fallbackFile: path.join(tmpDir, 'data', 'threads.json'),
+      db: createInMemoryFirestoreDb(),
       log: () => {},
     });
 

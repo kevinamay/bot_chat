@@ -128,8 +128,6 @@ export const api = {
   getContacts: () => apiRequest('/api/contacts'),
   resetContact: (contactKey, accountId = 'default') =>
     apiRequest('/api/contacts/reset', { method: 'POST', body: { contactKey, accountId } }),
-  pauseContact: (contactKey, accountId = 'default') =>
-    apiRequest('/api/contacts/pause', { method: 'POST', body: { contactKey, accountId } }),
   getLogs: (filters = {}) => {
     const params = buildLogFilterParams({ ...filters, limit: filters.limit || 250 });
     return apiRequest(`/api/logs?${params.toString()}`);

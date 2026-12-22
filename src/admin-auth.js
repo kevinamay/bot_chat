@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_BOOTSTRAP_ADMIN } from './constants.js';
-import { readJsonFile, writeJsonAtomic } from './file-utils.js';
 import { BadRequestError, NotFoundError } from './http-errors.js';
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -100,57 +99,31 @@ function normalizeUsername(raw) {
 }
 
 /**
- * Penyimpanan multi-admin yang mendukung Firebase Firestore (collection `admin_users`)
- * dengan fallback otomatis ke file JSON lokal jika Firestore nonaktif.
+ * Penyimpanan akun multi-admin di Firebase Cloud Firestore (collection `admin_users`).
  */
 export function createAdminStore({
-  db = null,
+  db,
   collectionName = 'admin_users',
-  fallbackFile = '',
   bootstrapUsername = DEFAULT_BOOTSTRAP_ADMIN.USERNAME,
   bootstrapPassword = DEFAULT_BOOTSTRAP_ADMIN.PASSWORD,
   log = console.log,
 } = {}) {
-  function readLocalUsers() {
-    const raw = readJsonFile(fallbackFile, []);
-    return Array.isArray(raw) ? raw : [];
-  }
-
-  function writeLocalUsers(users) {
-    writeJsonAtomic(fallbackFile, users);
+  if (!db) {
+    throw new Error('Firebase Firestore (db) wajib aktif untuk penyimpanan akun multi-admin.');
   }
 
   async function getAllRaw() {
-    if (db) {
-      const snap = await db.collection(collectionName).get();
-      return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    }
-    return readLocalUsers();
+    const snap = await db.collection(collectionName).get();
+    return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   }
 
   async function saveUserRaw(user) {
-    if (db) {
-      const { id, ...fields } = user;
-      await db.collection(collectionName).doc(id).set(fields, { merge: true });
-      return;
-    }
-    const users = readLocalUsers();
-    const idx = users.findIndex((u) => u.id === user.id);
-    if (idx >= 0) {
-      users[idx] = user;
-    } else {
-      users.push(user);
-    }
-    writeLocalUsers(users);
+    const { id, ...fields } = user;
+    await db.collection(collectionName).doc(id).set(fields, { merge: true });
   }
 
   async function deleteUserRaw(id) {
-    if (db) {
-      await db.collection(collectionName).doc(id).delete();
-      return;
-    }
-    const users = readLocalUsers().filter((u) => u.id !== id);
-    writeLocalUsers(users);
+    await db.collection(collectionName).doc(id).delete();
   }
 
   async function ensureBootstrapAdmin() {
@@ -172,9 +145,7 @@ export function createAdminStore({
       lastLoginAt: null,
     };
     await saveUserRaw(user);
-    log(
-      `[ADMIN AUTH] Akun Super Admin awal dibuat (${username}) di ${db ? `Firestore:${collectionName}` : 'file lokal'}.`
-    );
+    log(`[ADMIN AUTH] Akun Super Admin awal dibuat (${username}) di Firestore:${collectionName}.`);
     return sanitizeUser(user);
   }
 
@@ -301,7 +272,7 @@ export function createAdminStore({
   }
 
   return {
-    storageMode: db ? 'firestore' : 'local',
+    storageMode: 'firestore',
     ensureBootstrapAdmin,
     listAdmins,
     getAdminById,

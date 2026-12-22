@@ -101,8 +101,6 @@ export function loadConfig(env = process.env) {
     envFilePath: path.join(ROOT_DIR, '.env'),
     authDir: path.join(ROOT_DIR, 'auth_info'),
     stateFile: path.join(ROOT_DIR, 'data', 'daily-state.json'),
-    adminUsersFallbackFile: path.join(ROOT_DIR, 'data', 'admin-users.json'),
-    inboxThreadsFallbackFile: path.join(ROOT_DIR, 'data', 'chat-threads.json'),
     sessionSecretFile: path.join(ROOT_DIR, 'data', '.session-secret'),
     qrImagePath: path.join(ROOT_DIR, 'qr.png'),
     menuFile,
@@ -178,7 +176,7 @@ function upsertEnvKeys(envFilePath, updates) {
 }
 
 /**
- * Memperbarui konfigurasi runtime bot dari Dashboard Admin dan menyimpannya ke file .env.
+ * Memperbarui pengaturan jadwal operasional & jeda menu bot dari Dashboard Admin dan menyimpannya ke file .env.
  */
 export function updateBotSettings(config, patch = {}, { persistToEnv = true } = {}) {
   const envUpdates = {};
@@ -213,53 +211,6 @@ export function updateBotSettings(config, patch = {}, { persistToEnv = true } = 
     envUpdates.MENU_DELAY_SECONDS = String(sec);
   }
 
-  if (patch.maxPhotosPerCategory !== undefined) {
-    const maxPhotos = parsePositiveInt(
-      String(patch.maxPhotosPerCategory),
-      config.maxPhotosPerCategory
-    );
-    config.maxPhotosPerCategory = maxPhotos;
-    envUpdates.MAX_PHOTOS_PER_CATEGORY = String(maxPhotos);
-  }
-
-  if (patch.menuEnabled !== undefined) {
-    const enabled = Boolean(patch.menuEnabled);
-    config.menuEnabled = enabled;
-    if (enabled) {
-      const loadedMenu = loadMenuConfig(config.menuFile);
-      config.menu = loadedMenu && loadedMenu.enabled !== false ? loadedMenu : null;
-      config.catalog = config.menu ? loadCatalog(config.catalogFile) : null;
-    } else {
-      config.menu = null;
-      config.catalog = null;
-    }
-    envUpdates.MENU_ENABLED = enabled ? 'true' : 'false';
-  }
-
-  if (patch.workHoursMessage !== undefined) {
-    const msg = String(patch.workHoursMessage).trim();
-    if (msg) {
-      config.workHoursMessage = msg;
-      envUpdates.WORK_HOURS_MESSAGE = msg;
-    }
-  }
-
-  if (patch.afterHoursMessage !== undefined) {
-    const msg = String(patch.afterHoursMessage).trim();
-    if (msg) {
-      config.afterHoursMessage = msg;
-      envUpdates.AFTER_HOURS_MESSAGE = msg;
-    }
-  }
-
-  if (patch.ignoreNumbers !== undefined) {
-    const rawIgnore = Array.isArray(patch.ignoreNumbers)
-      ? patch.ignoreNumbers.join(',')
-      : String(patch.ignoreNumbers);
-    config.ignoreNumbers = parseIgnoreNumbers(rawIgnore);
-    envUpdates.IGNORE_NUMBERS = [...config.ignoreNumbers].join(',');
-  }
-
   if (persistToEnv && Object.keys(envUpdates).length > 0 && config.envFilePath) {
     upsertEnvKeys(config.envFilePath, envUpdates);
   }
@@ -273,11 +224,6 @@ export function serializeBotSettings(config) {
     workDays: [...config.workDays].sort((a, b) => a - b),
     workStart: config.workStart,
     workEnd: config.workEnd,
-    menuEnabled: Boolean(config.menu),
     menuDelaySeconds: config.menuDelaySeconds,
-    maxPhotosPerCategory: config.maxPhotosPerCategory,
-    workHoursMessage: config.workHoursMessage,
-    afterHoursMessage: config.afterHoursMessage,
-    ignoreNumbers: [...config.ignoreNumbers],
   };
 }

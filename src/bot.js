@@ -14,12 +14,13 @@ export async function startBot(config, options = {}) {
   const log = (message) => logInfo(config, message);
   const chatLogger = createFirebaseChatLogger(config, { log });
 
-  const inboxStore = createInboxStore({
-    db: chatLogger.db || null,
-    collectionName: config.firebaseThreadsCollection,
-    fallbackFile: config.inboxThreadsFallbackFile,
-    log,
-  });
+  const inboxStore = chatLogger.db
+    ? createInboxStore({
+        db: chatLogger.db,
+        collectionName: config.firebaseThreadsCollection,
+        log,
+      })
+    : null;
 
   const waManager = createWaAccountManager({
     config,
@@ -60,8 +61,6 @@ export async function startBot(config, options = {}) {
     listContacts: () => waManager.listAllContacts(),
     resetContact: (contactKey, accountId = 'default') =>
       waManager.resetContact(contactKey, accountId),
-    pauseContact: (contactKey, accountId = 'default') =>
-      waManager.pauseContact(contactKey, accountId),
     sendDashboardAdminReply: (accountId, payload) =>
       waManager.sendDashboardAdminReply(accountId, payload),
     getSettings: () => serializeBotSettings(config),
@@ -70,41 +69,46 @@ export async function startBot(config, options = {}) {
 
   let apiServer = null;
   if (config.apiEnabled) {
-    const adminStore = createAdminStore({
-      db: chatLogger.db || null,
-      collectionName: config.firebaseAdminCollection,
-      fallbackFile: config.adminUsersFallbackFile,
-      bootstrapUsername: config.bootstrapAdminUsername,
-      bootstrapPassword: config.bootstrapAdminPassword,
-      log,
-    });
-    await adminStore.ensureBootstrapAdmin();
-
-    const sessionSecret = resolveSessionSecret(
-      config.adminSessionSecret,
-      config.sessionSecretFile
-    );
-
-    apiServer = createApiServer({
-      config,
-      adminStore,
-      sessionSecret,
-      botController,
-      chatLogger,
-      inboxStore,
-      log,
-    });
-
-    await new Promise((resolve, reject) => {
-      apiServer.once('error', reject);
-      apiServer.listen(config.apiPort, config.apiHost, () => {
-        apiServer.off('error', reject);
-        log(
-          `[API] Admin Dashboard API aktif di http://${config.apiHost}:${config.apiPort} (auth: ${adminStore.storageMode}, inbox: ${inboxStore.storageMode})`
-        );
-        resolve();
+    if (!chatLogger.db) {
+      log(
+        '[API] Admin Dashboard API dilewati karena Firebase Firestore belum aktif (FIREBASE_ENABLED=true diperlukan untuk akun multi-admin & Shared Inbox).'
+      );
+    } else {
+      const adminStore = createAdminStore({
+        db: chatLogger.db,
+        collectionName: config.firebaseAdminCollection,
+        bootstrapUsername: config.bootstrapAdminUsername,
+        bootstrapPassword: config.bootstrapAdminPassword,
+        log,
       });
-    });
+      await adminStore.ensureBootstrapAdmin();
+
+      const sessionSecret = resolveSessionSecret(
+        config.adminSessionSecret,
+        config.sessionSecretFile
+      );
+
+      apiServer = createApiServer({
+        config,
+        adminStore,
+        sessionSecret,
+        botController,
+        chatLogger,
+        inboxStore,
+        log,
+      });
+
+      await new Promise((resolve, reject) => {
+        apiServer.once('error', reject);
+        apiServer.listen(config.apiPort, config.apiHost, () => {
+          apiServer.off('error', reject);
+          log(
+            `[API] Admin Dashboard API aktif di http://${config.apiHost}:${config.apiPort} (auth: ${adminStore.storageMode}, inbox: ${inboxStore.storageMode})`
+          );
+          resolve();
+        });
+      });
+    }
   }
 
   let isShuttingDown = false;
