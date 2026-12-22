@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { loadConfig } from '../src/config.js';
+import { loadConfig, serializeBotSettings, updateBotSettings } from '../src/config.js';
 import { getReplyForNow, isWithinWorkHours } from '../src/schedule.js';
 import { DailyStateStore } from '../src/state.js';
 import { createMessageHandler } from '../src/message-handler.js';
 import { createFirebaseChatLogger } from '../src/firebase-logger.js';
+import { createAdminStore } from '../src/admin-auth.js';
+import { createApiServer, formatLogsAsCsv } from '../src/api-server.js';
 import { CONTACT_STATUS, MENU_STAGE } from '../src/constants.js';
 import {
   extractContactInfo,
@@ -930,5 +932,219 @@ test('Firebase chat logger: catat seluruh chat masuk, balasan bot, balasan admin
     assert.equal(loggedChats[8].text, 'Baik terima kasih admin');
   } finally {
     cleanup();
+  }
+});
+
+test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kontak reset, switch WA, settings, dan export CSV', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-api-test-'));
+  const statePath = path.join(tmpDir, 'daily-state.json');
+  const adminFile = path.join(tmpDir, 'admin-users.json');
+  const envFile = path.join(tmpDir, '.env');
+  fs.writeFileSync(envFile, 'WORK_START=08:00\nWORK_END=16:30\nMENU_DELAY_SECONDS=120\n', 'utf8');
+
+  const cfg = {
+    ...loadConfig({
+      API_CORS_ORIGIN: 'http://localhost:5173',
+      WORK_START: '08:00',
+      WORK_END: '16:30',
+      MENU_DELAY_SECONDS: '120',
+    }),
+    envFilePath: envFile,
+  };
+
+  const stateStore = new DailyStateStore(statePath, 'Asia/Jakarta');
+  const fixedNow = new Date('2026-12-22T10:00:00+07:00');
+  stateStore.markBotReplied('6281111111111@s.whatsapp.net', 'JAM_KERJA', fixedNow, {
+    displayName: 'Budi',
+    phoneNumber: '6281111111111',
+  });
+  stateStore.markAdminPaused('6281111111111@s.whatsapp.net', fixedNow);
+
+  const adminStore = createAdminStore({
+    db: null,
+    fallbackFile: adminFile,
+    bootstrapUsername: 'superadmin',
+    bootstrapPassword: 'PasswordKuat123!',
+    log: () => {},
+  });
+  await adminStore.ensureBootstrapAdmin();
+
+  let switchedCount = 0;
+  const botController = {
+    getStatus: () => ({
+      state: switchedCount > 0 ? 'qr' : 'connected',
+      connectedPhone: switchedCount > 0 ? '' : '6281000000000',
+      qrDataUrl: switchedCount > 0 ? 'data:image/png;base64,FAKEQR' : '',
+      workMode: 'JAM_KERJA',
+      inWorkHours: true,
+      firebaseEnabled: true,
+      firebaseCollection: 'wa_chat_logs',
+      settings: serializeBotSettings(cfg),
+    }),
+    async switchAccount() {
+      switchedCount++;
+    },
+    async reconnect() {},
+    listContacts: () => stateStore.listContacts(fixedNow),
+    resetContact: (key) => stateStore.resetContact(key, fixedNow),
+    pauseContact: (key) => stateStore.markAdminPaused(key, fixedNow),
+    getSettings: () => serializeBotSettings(cfg),
+    updateSettings: (patch) => updateBotSettings(cfg, patch, { persistToEnv: true }),
+  };
+
+  const sampleLogs = [
+    {
+      id: 'L1',
+      createdAtIso: '2026-12-22T03:00:00.000Z',
+      dateKey: '2026-12-22',
+      phoneNumber: '6281111111111',
+      displayName: 'Budi',
+      direction: 'incoming',
+      senderRole: 'customer',
+      messageType: 'text',
+      eventType: 'customer_message',
+      text: 'Halo, mau tanya "Pallet Industri"',
+      waMessageId: 'W1',
+    },
+  ];
+  const mockChatLogger = {
+    enabled: true,
+    collectionName: 'wa_chat_logs',
+    async queryChatLogs() {
+      return {
+        logs: sampleLogs,
+        stats: { total: 1, customer: 1, bot: 0, admin: 0, rfq: 0, uniqueContacts: 1 },
+      };
+    },
+  };
+
+  const server = createApiServer({
+    config: cfg,
+    adminStore,
+    sessionSecret: 'test-session-secret-0123456789abcdef',
+    botController,
+    chatLogger: mockChatLogger,
+    log: () => {},
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1) Akses tanpa token ditolak 401
+    const unauthRes = await fetch(`${baseUrl}/api/bot/status`);
+    assert.equal(unauthRes.status, 401);
+
+    // 2) Login Super Admin berhasil
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'superadmin', password: 'PasswordKuat123!' }),
+    });
+    assert.equal(loginRes.status, 200);
+    const { token: superToken, user: superUser } = await loginRes.json();
+    assert.equal(superUser.role, 'super_admin');
+
+    // 3) Super Admin membuat akun Admin biasa ("cs_sinta")
+    const createRes = await fetch(`${baseUrl}/api/admins`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superToken}`,
+      },
+      body: JSON.stringify({
+        username: 'cs_sinta',
+        name: 'Sinta CS',
+        password: 'SintaPassword1!',
+        role: 'admin',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const { admin: createdAdmin } = await createRes.json();
+    assert.equal(createdAdmin.username, 'cs_sinta');
+
+    // 4) Admin biasa bisa login & lihat status/kontak, tapi DILARANG (403) mengelola akun admin lain
+    const adminLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'cs_sinta', password: 'SintaPassword1!' }),
+    });
+    assert.equal(adminLoginRes.status, 200);
+    const { token: adminToken } = await adminLoginRes.json();
+
+    const forbiddenRes = await fetch(`${baseUrl}/api/admins`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(forbiddenRes.status, 403);
+
+    // 5) Reset kontak admin_paused -> kontak dihapus agar bot bisa membalas lagi
+    const contactsRes = await fetch(`${baseUrl}/api/contacts`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    const contactsJson = await contactsRes.json();
+    assert.equal(contactsJson.contacts.length, 1);
+    assert.equal(contactsJson.contacts[0].status, CONTACT_STATUS.ADMIN_PAUSED);
+
+    const resetRes = await fetch(`${baseUrl}/api/contacts/reset`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ contactKey: '6281111111111@s.whatsapp.net' }),
+    });
+    assert.equal(resetRes.status, 200);
+    assert.equal((await resetRes.json()).contacts.length, 0);
+
+    // 6) Ganti nomor WA -> memicu switchAccount & mengembalikan QR baru
+    const switchRes = await fetch(`${baseUrl}/api/bot/switch-account`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(switchRes.status, 200);
+    const switchJson = await switchRes.json();
+    assert.equal(switchJson.status.state, 'qr');
+    assert.match(switchJson.status.qrDataUrl, /^data:image\/png;base64,/);
+
+    // 7) Super Admin update settings -> tersimpan ke .env dan langsung aktif
+    const settingsRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superToken}`,
+      },
+      body: JSON.stringify({ workEnd: '17:00', menuDelaySeconds: 90 }),
+    });
+    assert.equal(settingsRes.status, 200);
+    assert.equal((await settingsRes.json()).settings.menuDelaySeconds, 90);
+    assert.match(fs.readFileSync(envFile, 'utf8'), /WORK_END=17:00/);
+    assert.match(fs.readFileSync(envFile, 'utf8'), /MENU_DELAY_SECONDS=90/);
+
+    // 8) Export CSV menyertakan UTF-8 BOM (EF BB BF) & escape tanda kutip
+    const csvRes = await fetch(`${baseUrl}/api/logs/export.csv?token=${encodeURIComponent(adminToken)}`);
+    assert.equal(csvRes.status, 200);
+    const csvBuf = Buffer.from(await csvRes.arrayBuffer());
+    assert.deepEqual([...csvBuf.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+    const csvText = csvBuf.subarray(3).toString('utf8');
+    assert.ok(csvText.startsWith('createdAtIso,'));
+    assert.match(csvText, /""Pallet Industri""/);
+    assert.ok(formatLogsAsCsv(sampleLogs).startsWith('\uFEFFcreatedAtIso,'));
+
+    // 9) Super Admin menghapus akun admin biasa, tetapi tidak boleh menghapus dirinya sendiri
+    const selfDelRes = await fetch(`${baseUrl}/api/admins/${superUser.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert.equal(selfDelRes.status, 400);
+
+    const delRes = await fetch(`${baseUrl}/api/admins/${createdAdmin.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert.equal(delRes.status, 200);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

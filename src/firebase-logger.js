@@ -32,7 +32,12 @@ function loadServiceAccount(config, log) {
 export function createNoopChatLogger() {
   return {
     enabled: false,
+    db: null,
+    collectionName: '',
     async logChat() {},
+    async queryChatLogs() {
+      return { logs: [], stats: { total: 0, customer: 0, bot: 0, admin: 0, rfq: 0, uniqueContacts: 0 } };
+    },
   };
 }
 
@@ -66,6 +71,7 @@ export function createFirebaseChatLogger(config, { log = console.log } = {}) {
 
     return {
       enabled: true,
+      db,
       collectionName,
       async logChat(entry) {
         try {
@@ -91,6 +97,84 @@ export function createFirebaseChatLogger(config, { log = console.log } = {}) {
         } catch (err) {
           log(`[FIREBASE] Gagal menyimpan log chat ke Firestore: ${err?.message || err}`);
         }
+      },
+      async queryChatLogs({
+        limit = 200,
+        role = '',
+        direction = '',
+        eventType = '',
+        dateKey = '',
+        search = '',
+      } = {}) {
+        const cappedLimit = Math.min(Math.max(Number(limit) || 200, 1), 500);
+        const snap = await db
+          .collection(collectionName)
+          .orderBy('createdAt', 'desc')
+          .limit(cappedLimit)
+          .get();
+
+        const allDocs = snap.docs.map((doc) => {
+          const data = doc.data();
+          const createdAtIso =
+            data.createdAtIso ||
+            (typeof data.createdAt?.toDate === 'function'
+              ? data.createdAt.toDate().toISOString()
+              : '');
+          return {
+            id: doc.id,
+            contactKey: data.contactKey || '',
+            phoneNumber: data.phoneNumber || '',
+            displayName: data.displayName || '',
+            direction: data.direction || '',
+            senderRole: data.senderRole || '',
+            messageType: data.messageType || '',
+            eventType: data.eventType || '',
+            text: data.text || '',
+            waMessageId: data.waMessageId || '',
+            dateKey: data.dateKey || '',
+            createdAtIso,
+            meta: data.meta || null,
+          };
+        });
+
+        const searchLower = String(search || '').trim().toLowerCase();
+        const filtered = allDocs.filter((item) => {
+          if (role && item.senderRole !== role) return false;
+          if (direction && item.direction !== direction) return false;
+          if (eventType === 'rfq_only') {
+            const isRfq =
+              item.eventType === 'rfq_confirmation' ||
+              item.meta?.optionId === 'menu_rfq' ||
+              /nama\s*&\s*nama\s*perusahaan\s*:/i.test(item.text);
+            if (!isRfq) return false;
+          } else if (eventType && item.eventType !== eventType) {
+            return false;
+          }
+          if (dateKey && item.dateKey !== dateKey) return false;
+          if (searchLower) {
+            const haystack = `${item.phoneNumber} ${item.displayName} ${item.contactKey} ${item.text} ${item.eventType}`.toLowerCase();
+            if (!haystack.includes(searchLower)) return false;
+          }
+          return true;
+        });
+
+        const uniqueContacts = new Set(
+          filtered.map((i) => i.phoneNumber || i.contactKey).filter(Boolean)
+        );
+        const stats = {
+          total: filtered.length,
+          customer: filtered.filter((i) => i.senderRole === 'customer').length,
+          bot: filtered.filter((i) => i.senderRole === 'bot').length,
+          admin: filtered.filter((i) => i.senderRole === 'admin').length,
+          rfq: filtered.filter(
+            (i) =>
+              i.eventType === 'rfq_confirmation' ||
+              /nama\s*&\s*nama\s*perusahaan\s*:/i.test(i.text)
+          ).length,
+          uniqueContacts: uniqueContacts.size,
+        };
+
+        return { logs: filtered, stats };
       },
     };
   } catch (err) {

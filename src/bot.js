@@ -13,6 +13,10 @@ import { DailyStateStore } from './state.js';
 import { normalizeJid } from './filter.js';
 import { createFirebaseChatLogger } from './firebase-logger.js';
 import { createMessageHandler, logInfo } from './message-handler.js';
+import { getReplyForNow } from './schedule.js';
+import { serializeBotSettings, updateBotSettings } from './config.js';
+import { createAdminStore, resolveSessionSecret } from './admin-auth.js';
+import { createApiServer } from './api-server.js';
 
 export { createMessageHandler } from './message-handler.js';
 
@@ -35,9 +39,21 @@ export async function startBot(config, options = {}) {
   const ownIds = new Set();
 
   let activeSocket = null;
+  let apiServer = null;
   let isShuttingDown = false;
+  let isSwitchingAccount = false;
   let reconnectTimer = null;
   let didSendStartupSelfTest = false;
+
+  const connectionState = {
+    state: 'connecting',
+    connectedPhone: '',
+    connectedName: '',
+    qrDataUrl: '',
+    qrUpdatedAt: null,
+    lastDisconnectCode: null,
+    startedAt: new Date().toISOString(),
+  };
 
   const log = (message) => logInfo(config, message);
   const chatLogger = createFirebaseChatLogger(config, { log });
@@ -80,9 +96,21 @@ export async function startBot(config, options = {}) {
     }
   }
 
+  function clearPendingTimers() {
+    for (const timer of pendingMenuTimers.values()) {
+      clearTimeout(timer);
+    }
+    pendingMenuTimers.clear();
+  }
+
   async function connect() {
     if (isShuttingDown) return;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
 
+    connectionState.state = 'connecting';
     const { state, saveCreds } = await useMultiFileAuthState(config.authDir);
     const { version } = await fetchLatestBaileysVersion();
 
@@ -99,9 +127,15 @@ export async function startBot(config, options = {}) {
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async (update) => {
+      if (sock !== activeSocket) return;
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
+        connectionState.state = 'qr';
+        connectionState.connectedPhone = '';
+        connectionState.connectedName = '';
+        connectionState.qrUpdatedAt = new Date().toISOString();
+
         console.log('\n======================================================');
         console.log('SCAN QR CODE INI DARI WHATSAPP DI HP KAMU:');
         console.log('Buka WhatsApp -> Perangkat Tertaut -> Tautkan Perangkat');
@@ -109,10 +143,11 @@ export async function startBot(config, options = {}) {
         qrcodeTerminal.generate(qr, { small: true });
 
         try {
+          connectionState.qrDataUrl = await QRCode.toDataURL(qr, { width: 320, margin: 2 });
           await QRCode.toFile(config.qrImagePath, qr, { width: 420, margin: 2 });
           log(`QR Code juga disimpan sebagai gambar di: ${config.qrImagePath}`);
         } catch (err) {
-          log(`Gagal menyimpan gambar qr.png: ${err.message}`);
+          log(`Gagal membuat gambar QR Code: ${err.message}`);
         }
       }
 
@@ -121,6 +156,14 @@ export async function startBot(config, options = {}) {
         updateOwnIds(sock.user);
         const selfJid = sock.user?.id ? normalizeJid(sock.user.id) : '';
         const me = selfJid ? selfJid.split('@')[0] : 'terhubung';
+
+        connectionState.state = 'connected';
+        connectionState.connectedPhone = me;
+        connectionState.connectedName = sock.user?.name || '';
+        connectionState.qrDataUrl = '';
+        connectionState.qrUpdatedAt = null;
+        connectionState.lastDisconnectCode = null;
+
         log(`BOT AKTIF & TERHUBUNG ke WhatsApp (${me})!`);
 
         // Pulihkan timer menu tertunda dari daily-state.json jika bot sempat restart sebelum menu terkirim
@@ -133,19 +176,24 @@ export async function startBot(config, options = {}) {
       }
 
       if (connection === 'close') {
+        if (isShuttingDown || isSwitchingAccount) return;
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const isLoggedOut = statusCode === DisconnectReason.loggedOut;
-
-        if (isShuttingDown) return;
+        connectionState.lastDisconnectCode = statusCode ?? null;
 
         if (isLoggedOut) {
           removeQrImageIfExists(config.qrImagePath);
+          connectionState.state = 'logged_out';
+          connectionState.connectedPhone = '';
+          connectionState.connectedName = '';
+          connectionState.qrDataUrl = '';
           log(
-            'Sesi WhatsApp terputus (logged out). Hapus folder "auth_info" lalu jalankan ulang "npm start" untuk scan QR baru.'
+            'Sesi WhatsApp terputus (logged out). Gunakan tombol "Ganti Nomor WA" di Dashboard atau hapus folder "auth_info" lalu jalankan ulang.'
           );
           return;
         }
 
+        connectionState.state = 'disconnected';
         log(
           `Koneksi terputus (kode: ${statusCode ?? 'unknown'}). Menyambungkan ulang dalam 3 detik...`
         );
@@ -158,6 +206,7 @@ export async function startBot(config, options = {}) {
     });
 
     sock.ev.on('messages.upsert', async (upsert) => {
+      if (sock !== activeSocket) return;
       // Hanya proses pesan real-time baru, abaikan sinkronisasi riwayat lama (append)
       if (upsert.type !== 'notify') return;
 
@@ -171,16 +220,155 @@ export async function startBot(config, options = {}) {
     });
   }
 
+  const botController = {
+    getStatus() {
+      const workReply = getReplyForNow(config, new Date());
+      return {
+        ...connectionState,
+        workMode: workReply.mode,
+        inWorkHours: workReply.inWorkHours,
+        firebaseEnabled: Boolean(chatLogger.enabled),
+        firebaseCollection: chatLogger.collectionName || '',
+        settings: serializeBotSettings(config),
+      };
+    },
+    async switchAccount() {
+      isSwitchingAccount = true;
+      try {
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        clearPendingTimers();
+        ownIds.clear();
+        connectionState.state = 'connecting';
+        connectionState.connectedPhone = '';
+        connectionState.connectedName = '';
+        connectionState.qrDataUrl = '';
+        connectionState.qrUpdatedAt = null;
+        removeQrImageIfExists(config.qrImagePath);
+
+        const prevSocket = activeSocket;
+        activeSocket = null;
+        if (prevSocket) {
+          try {
+            await prevSocket.logout();
+          } catch {
+            try {
+              prevSocket.end(undefined);
+            } catch {
+              // abaikan
+            }
+          }
+        }
+
+        if (fs.existsSync(config.authDir)) {
+          fs.rmSync(config.authDir, { recursive: true, force: true });
+        }
+      } finally {
+        isSwitchingAccount = false;
+      }
+
+      // Jalankan koneksi baru agar QR Code baru langsung terbit ke Dashboard & terminal
+      connect().catch((err) => {
+        log(`Gagal memulai sesi QR baru: ${err.message}`);
+      });
+    },
+    async reconnect() {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      const prevSocket = activeSocket;
+      activeSocket = null;
+      if (prevSocket) {
+        try {
+          prevSocket.end(undefined);
+        } catch {
+          // abaikan
+        }
+      }
+      connect().catch((err) => {
+        log(`Gagal menyambungkan ulang: ${err.message}`);
+      });
+    },
+    listContacts() {
+      return stateStore.listContacts(new Date());
+    },
+    resetContact(contactKey) {
+      const timer = pendingMenuTimers.get(contactKey);
+      if (timer) {
+        clearTimeout(timer);
+        pendingMenuTimers.delete(contactKey);
+      }
+      return stateStore.resetContact(contactKey, new Date());
+    },
+    pauseContact(contactKey) {
+      const timer = pendingMenuTimers.get(contactKey);
+      if (timer) {
+        clearTimeout(timer);
+        pendingMenuTimers.delete(contactKey);
+      }
+      stateStore.markAdminPaused(contactKey, new Date());
+    },
+    getSettings() {
+      return serializeBotSettings(config);
+    },
+    updateSettings(patch) {
+      return updateBotSettings(config, patch, { persistToEnv: true });
+    },
+  };
+
+  // Jalankan REST API Server untuk Web Admin Dashboard terpisah (jika API_ENABLED=true)
+  if (config.apiEnabled) {
+    const adminStore = createAdminStore({
+      db: chatLogger.db || null,
+      collectionName: config.firebaseAdminCollection,
+      fallbackFile: config.adminUsersFallbackFile,
+      bootstrapUsername: config.bootstrapAdminUsername,
+      bootstrapPassword: config.bootstrapAdminPassword,
+      log,
+    });
+    await adminStore.ensureBootstrapAdmin();
+
+    const sessionSecret = resolveSessionSecret(
+      config.adminSessionSecret,
+      config.sessionSecretFile
+    );
+
+    apiServer = createApiServer({
+      config,
+      adminStore,
+      sessionSecret,
+      botController,
+      chatLogger,
+      log,
+    });
+
+    await new Promise((resolve, reject) => {
+      apiServer.once('error', reject);
+      apiServer.listen(config.apiPort, config.apiHost, () => {
+        apiServer.off('error', reject);
+        log(
+          `[API] Admin Dashboard API aktif di http://${config.apiHost}:${config.apiPort} (auth store: ${adminStore.storageMode})`
+        );
+        resolve();
+      });
+    });
+  }
+
   function shutdown() {
     if (isShuttingDown) return;
     isShuttingDown = true;
     if (reconnectTimer) clearTimeout(reconnectTimer);
-    for (const timer of pendingMenuTimers.values()) {
-      clearTimeout(timer);
-    }
-    pendingMenuTimers.clear();
+    clearPendingTimers();
     removeQrImageIfExists(config.qrImagePath);
     log('Menghentikan bot dengan aman...');
+    try {
+      apiServer?.close();
+    } catch {
+      // abaikan
+    }
     try {
       activeSocket?.end(undefined);
     } catch {

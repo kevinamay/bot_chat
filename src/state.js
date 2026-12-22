@@ -134,11 +134,30 @@ export class DailyStateStore {
 
   markAdminPaused(contactKey, date = new Date()) {
     this._ensureToday(date);
+    const prev = this.data.contacts[contactKey] || {};
     this.data.contacts[contactKey] = {
+      ...(prev.replyJid ? { replyJid: prev.replyJid } : {}),
+      ...(prev.displayName ? { displayName: prev.displayName } : {}),
+      ...(prev.phoneNumber ? { phoneNumber: prev.phoneNumber } : {}),
       status: CONTACT_STATUS.ADMIN_PAUSED,
       menuDueAt: null,
       updatedAt: date.toISOString(),
     };
     this._save();
+  }
+
+  listContacts(date = new Date()) {
+    this._ensureToday(date);
+    return Object.entries(this.data.contacts)
+      .map(([contactKey, record]) => ({ contactKey, ...record }))
+      .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  }
+
+  resetContact(contactKey, date = new Date()) {
+    this._ensureToday(date);
+    if (!this.data.contacts[contactKey]) return false;
+    delete this.data.contacts[contactKey];
+    this._save();
+    return true;
   }
 }

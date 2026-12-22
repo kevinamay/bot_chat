@@ -16,9 +16,12 @@ Setiap modul di `src/` harus memiliki satu tanggung jawab utama:
 - `src/constants.js`: konstanta terpusat untuk status kontak (`CONTACT_STATUS`), stage menu (`MENU_STAGE`), dan ID opsi menu (`MENU_OPTION_ID`).
 - `src/menu.js`: seluruh pembuatan payload interaktif (`interactive.nativeFlow`), pengiriman dengan fallback teks (`sendWithFallback`), dan pencocokan klik tombol/teks menu.
 - `src/catalog.js`: pemuatan data katalog produk (`catalog.json`), pencarian kategori, pemformatan teks produk, dan unduh gambar dengan timeout eksplisit.
-- `src/firebase-logger.js`: penyimpanan log seluruh chat masuk & balasan bot/admin ke Firebase Cloud Firestore secara *non-blocking* dan *fault-tolerant* (jatuh kembali ke *no-op logger* bila nonaktif atau file kredensial belum ada).
+- `src/firebase-logger.js`: penyimpanan & query log chat ke Firebase Cloud Firestore secara *non-blocking* dan *fault-tolerant* (jatuh kembali ke *no-op logger* bila nonaktif atau file kredensial belum ada).
+- `src/admin-auth.js`: hashing password (`scrypt`), token sesi bertanda tangan HMAC-SHA256, dan penyimpanan akun multi-admin (`admin_users` di Firestore dengan fallback JSON lokal).
+- `src/api-server.js`: REST API HTTP native (`node:http`) untuk Web Admin Dashboard terpisah (auth, status & ganti nomor WA/QR, kontrol kontak, pengaturan bot, log Firestore + export CSV, dan CRUD multi-admin).
 - `src/message-handler.js`: orkestrasi alur pesan masuk/keluar, timer menu tertunda, katalog foto, pencatatan log chat, dan self-test; injeksikan dependensi waktu/jaringan (`deps`) agar dapat diuji tanpa koneksi WhatsApp asli.
-- `src/bot.js`: lifecycle koneksi Baileys (QR, `creds.update`, reconnect, `shutdown`, dan startup `--self-test`).
+- `src/bot.js`: lifecycle koneksi Baileys (QR, `creds.update`, reconnect, `switchAccount`, `shutdown`) serta penyedia `botController` untuk API server.
+- `dashboard/`: aplikasi frontend React + Vite terpisah untuk Admin Dashboard (dijalankan mandiri di port `5173`, berkomunikasi dengan API bot di port `3001`).
 
 ## 3. Aturan Keamanan & Anti-Ban WhatsApp
 - **Larangan Data Sensitif di Git:** dilarang keras meng-commit `auth_info/`, `.env`, `data/`, `qr.png`, `firebase-service-account.json` (kunci Firebase Admin SDK), atau nomor telepon pribadi/pelanggan sungguhan (termasuk di file `tests/` — selalu gunakan nomor dummy seperti `6281111111111`).

@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadMenuConfig } from './menu.js';
@@ -83,14 +84,26 @@ export function loadConfig(env = process.env) {
     : path.join(ROOT_DIR, 'firebase-service-account.json');
   const firebaseServiceAccountJson = (env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
   const firebaseChatCollection = (env.FIREBASE_CHAT_COLLECTION || 'wa_chat_logs').trim();
+  const apiEnabled = parseBoolean(env.API_ENABLED, true);
+  const apiPort = parsePositiveInt(env.API_PORT, 3001) || 3001;
+  const apiHost = (env.API_HOST || '127.0.0.1').trim();
+  const apiCorsOrigin = (env.API_CORS_ORIGIN || 'http://localhost:5173').trim();
+  const firebaseAdminCollection = (env.FIREBASE_ADMIN_COLLECTION || 'admin_users').trim();
+  const adminSessionSecret = (env.ADMIN_SESSION_SECRET || '').trim();
+  const bootstrapAdminUsername = (env.ADMIN_USERNAME || 'superadmin').trim();
+  const bootstrapAdminPassword = (env.ADMIN_PASSWORD || 'AsiaPlastik2026!').trim();
 
   return {
     rootDir: ROOT_DIR,
+    envFilePath: path.join(ROOT_DIR, '.env'),
     authDir: path.join(ROOT_DIR, 'auth_info'),
     stateFile: path.join(ROOT_DIR, 'data', 'daily-state.json'),
+    adminUsersFallbackFile: path.join(ROOT_DIR, 'data', 'admin-users.json'),
+    sessionSecretFile: path.join(ROOT_DIR, 'data', '.session-secret'),
     qrImagePath: path.join(ROOT_DIR, 'qr.png'),
     menuFile,
     menu,
+    menuEnabled,
     menuDelaySeconds,
     menuDelayMs: menuDelaySeconds * 1000,
     catalogFile,
@@ -100,6 +113,14 @@ export function loadConfig(env = process.env) {
     firebaseServiceAccountPath,
     firebaseServiceAccountJson,
     firebaseChatCollection,
+    firebaseAdminCollection,
+    apiEnabled,
+    apiPort,
+    apiHost,
+    apiCorsOrigin,
+    adminSessionSecret,
+    bootstrapAdminUsername,
+    bootstrapAdminPassword,
     timezone: (env.TIMEZONE || 'Asia/Jakarta').trim(),
     workDays: parseDays(env.WORK_DAYS),
     workStart: (env.WORK_START || '08:00').trim(),
@@ -116,5 +137,142 @@ export function loadConfig(env = process.env) {
       'Halo! Terima kasih sudah menghubungi kami.\nSaat ini kami sedang di luar jam operasional (Senin–Sabtu, 08.00–16.30 WIB).\nPesan kamu sudah masuk dan akan segera dibalas admin saat jam kerja ya 🙏',
     ignoreNumbers: parseIgnoreNumbers(env.IGNORE_NUMBERS),
     maxMessageAgeSeconds: 300,
+  };
+}
+
+function serializeEnvValue(value) {
+  return String(value ?? '').replace(/\r?\n/g, '\\n');
+}
+
+function upsertEnvKeys(envFilePath, updates) {
+  if (!envFilePath) return;
+  let lines = [];
+  if (fs.existsSync(envFilePath)) {
+    lines = fs.readFileSync(envFilePath, 'utf8').split(/\r?\n/);
+  }
+
+  const remaining = new Map(Object.entries(updates));
+  const nextLines = lines.map((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) return line;
+    const eqIdx = line.indexOf('=');
+    const key = line.slice(0, eqIdx).trim();
+    if (remaining.has(key)) {
+      const val = remaining.get(key);
+      remaining.delete(key);
+      return `${key}=${serializeEnvValue(val)}`;
+    }
+    return line;
+  });
+
+  for (const [key, val] of remaining.entries()) {
+    nextLines.push(`${key}=${serializeEnvValue(val)}`);
+  }
+
+  fs.writeFileSync(envFilePath, nextLines.join('\n'), 'utf8');
+}
+
+/**
+ * Memperbarui konfigurasi runtime bot dari Dashboard Admin dan menyimpannya ke file .env.
+ */
+export function updateBotSettings(config, patch = {}, { persistToEnv = true } = {}) {
+  const envUpdates = {};
+
+  if (patch.workDays !== undefined) {
+    const rawDays = Array.isArray(patch.workDays)
+      ? patch.workDays.join(',')
+      : String(patch.workDays);
+    const parsedDays = parseDays(rawDays);
+    config.workDays = parsedDays;
+    envUpdates.WORK_DAYS = [...parsedDays].sort((a, b) => a - b).join(',');
+  }
+
+  if (patch.workStart !== undefined) {
+    const val = String(patch.workStart).trim();
+    config.workStartMinutes = parseTimeToMinutes(val, config.workStart);
+    config.workStart = val;
+    envUpdates.WORK_START = val;
+  }
+
+  if (patch.workEnd !== undefined) {
+    const val = String(patch.workEnd).trim();
+    config.workEndMinutes = parseTimeToMinutes(val, config.workEnd);
+    config.workEnd = val;
+    envUpdates.WORK_END = val;
+  }
+
+  if (patch.menuDelaySeconds !== undefined) {
+    const sec = parsePositiveInt(String(patch.menuDelaySeconds), config.menuDelaySeconds);
+    config.menuDelaySeconds = sec;
+    config.menuDelayMs = sec * 1000;
+    envUpdates.MENU_DELAY_SECONDS = String(sec);
+  }
+
+  if (patch.maxPhotosPerCategory !== undefined) {
+    const maxPhotos = parsePositiveInt(
+      String(patch.maxPhotosPerCategory),
+      config.maxPhotosPerCategory
+    );
+    config.maxPhotosPerCategory = maxPhotos;
+    envUpdates.MAX_PHOTOS_PER_CATEGORY = String(maxPhotos);
+  }
+
+  if (patch.menuEnabled !== undefined) {
+    const enabled = Boolean(patch.menuEnabled);
+    config.menuEnabled = enabled;
+    if (enabled) {
+      const loadedMenu = loadMenuConfig(config.menuFile);
+      config.menu = loadedMenu && loadedMenu.enabled !== false ? loadedMenu : null;
+      config.catalog = config.menu ? loadCatalog(config.catalogFile) : null;
+    } else {
+      config.menu = null;
+      config.catalog = null;
+    }
+    envUpdates.MENU_ENABLED = enabled ? 'true' : 'false';
+  }
+
+  if (patch.workHoursMessage !== undefined) {
+    const msg = String(patch.workHoursMessage).trim();
+    if (msg) {
+      config.workHoursMessage = msg;
+      envUpdates.WORK_HOURS_MESSAGE = msg;
+    }
+  }
+
+  if (patch.afterHoursMessage !== undefined) {
+    const msg = String(patch.afterHoursMessage).trim();
+    if (msg) {
+      config.afterHoursMessage = msg;
+      envUpdates.AFTER_HOURS_MESSAGE = msg;
+    }
+  }
+
+  if (patch.ignoreNumbers !== undefined) {
+    const rawIgnore = Array.isArray(patch.ignoreNumbers)
+      ? patch.ignoreNumbers.join(',')
+      : String(patch.ignoreNumbers);
+    config.ignoreNumbers = parseIgnoreNumbers(rawIgnore);
+    envUpdates.IGNORE_NUMBERS = [...config.ignoreNumbers].join(',');
+  }
+
+  if (persistToEnv && Object.keys(envUpdates).length > 0 && config.envFilePath) {
+    upsertEnvKeys(config.envFilePath, envUpdates);
+  }
+
+  return serializeBotSettings(config);
+}
+
+export function serializeBotSettings(config) {
+  return {
+    timezone: config.timezone,
+    workDays: [...config.workDays].sort((a, b) => a - b),
+    workStart: config.workStart,
+    workEnd: config.workEnd,
+    menuEnabled: Boolean(config.menu),
+    menuDelaySeconds: config.menuDelaySeconds,
+    maxPhotosPerCategory: config.maxPhotosPerCategory,
+    workHoursMessage: config.workHoursMessage,
+    afterHoursMessage: config.afterHoursMessage,
+    ignoreNumbers: [...config.ignoreNumbers],
   };
 }

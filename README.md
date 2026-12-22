@@ -56,7 +56,26 @@ Edit `.env` lalu restart bot (`Ctrl + C` lalu `npm start`):
 4. Ubah `FIREBASE_ENABLED=true` di `.env` lalu restart bot.
 5. Setiap pesan masuk pelanggan, balasan bot (sambutan awal, menu otomatis, balasan menu, foto produk, konfirmasi RFQ), dan balasan manual admin akan otomatis tersimpan di collection `wa_chat_logs` dengan field: `contactKey`, `phoneNumber`, `displayName`, `direction` (`incoming`/`outgoing`), `senderRole` (`customer`/`bot`/`admin`), `messageType`, `eventType`, `text`, `waMessageId`, `dateKey`, `createdAt`, `createdAtIso`, dan `meta`.
 
-### 3. Menu & Katalog Produk
+### 3. Web Admin Dashboard (Aplikasi Terpisah di `dashboard/`)
+Proyek ini menyediakan **Web Admin Dashboard (React + Vite)** terpisah yang terhubung ke REST API bot (`http://127.0.0.1:3001`) dengan 4 modul utama:
+1. **Koneksi & Ganti Nomor WA:** pantau status WA, tampilkan QR Code langsung di browser, dan klik **Ganti / Putuskan Nomor WA** untuk mengganti HP admin tanpa hapus folder manual.
+2. **Riwayat Chat & Form RFQ (Firestore):** cari/filter seluruh log chat (`wa_chat_logs`) + **Export CSV (Excel)**.
+3. **Kontrol Bot & Kontak:** lihat kontak hari ini, reset/aktifkan bot lagi untuk nomor yang terkena `admin_paused`, dan ubah jadwal/jeda menu langsung dari web.
+4. **Manajemen Akses Multi-Admin:** login dengan role `super_admin` & `admin`, tersimpan di Firestore collection `admin_users` (akun Super Admin awal dibuat otomatis dari `ADMIN_USERNAME` & `ADMIN_PASSWORD` di `.env`, default `superadmin` / `AsiaPlastik2026!`).
+
+Cara menjalankan kedua server secara lokal:
+```powershell
+# Terminal 1 — Backend Bot + REST API (port 3001)
+npm start
+
+# Terminal 2 — Frontend Admin Dashboard (port 5173)
+cd dashboard
+npm install
+npm run dev
+```
+Lalu buka **http://localhost:5173** di browser.
+
+### 4. Menu & Katalog Produk
 - **[menu.json](menu.json):** atur nama bisnis, sapaan, teks tombol (`Informasi Produk`, `Lokasi & Jam Buka`, `Minta Penawaran (RFQ)`), alamat, dan link Maps.
 - **[catalog.json](catalog.json):** atur daftar 15 kategori, spesifikasi produk, dan URL foto produk.
 
