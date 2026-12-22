@@ -158,6 +158,7 @@ export async function handleBotRoutes(ctx) {
     const accountId = decodeURIComponent(waActionMatch[1]);
     const action = waActionMatch[2];
     if (action === 'switch') {
+      requireSuperAdmin(currentUser);
       log(`[API] ${currentUser.username} mengganti nomor WA (${accountId}).`);
       await botController.switchAccount(accountId);
     } else {

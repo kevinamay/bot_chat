@@ -22,5 +22,4 @@ export const CATEGORY_BUTTON_PREFIX = 'cat_';
 
 export const DEFAULT_BOOTSTRAP_ADMIN = Object.freeze({
   USERNAME: 'superadmin',
-  PASSWORD: 'AsiaPlastik2026!',
 });

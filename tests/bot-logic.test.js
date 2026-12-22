@@ -151,9 +151,9 @@ test('end-to-end handler: auto-reply 1x/hari, auto-pause admin, dan self-test !t
       stateStore,
       runtime: { ownIds },
       deps: {
-        log: () => {},
+        log: () => { },
         nowFn: () => fixedNow,
-        sleepFn: async () => {},
+        sleepFn: async () => { },
       },
     });
 
@@ -234,7 +234,7 @@ function createMenuTestHarness(envOverrides = {}, extraDeps = {}) {
   const scheduled = [];
 
   const mockSock = {
-    async sendPresenceUpdate() {},
+    async sendPresenceUpdate() { },
     async sendMessage(jid, content) {
       const id = `BOT-${sentPayloads.length + 1}`;
       sentPayloads.push({ id, jid, content });
@@ -247,9 +247,9 @@ function createMenuTestHarness(envOverrides = {}, extraDeps = {}) {
     stateStore,
     runtime: { ownIds },
     deps: {
-      log: () => {},
+      log: () => { },
       nowFn: () => fixedNow,
-      sleepFn: async () => {},
+      sleepFn: async () => { },
       fetchImageFn: async () => Buffer.from('fake-jpeg-bytes'),
       setTimeoutFn: (fn, ms) => {
         const entry = { fn, ms, cleared: false };
@@ -546,7 +546,7 @@ test('ketahanan restart: timer menu tertunda dipulihkan dari daily-state.json se
     const ownIds = new Set(['6281111111111@s.whatsapp.net', '6281111111111']);
     const sentBeforeRestart = [];
     const mockSock1 = {
-      async sendPresenceUpdate() {},
+      async sendPresenceUpdate() { },
       async sendMessage(jid, content) {
         const id = `B1-${sentBeforeRestart.length + 1}`;
         sentBeforeRestart.push({ id, jid, content });
@@ -561,11 +561,11 @@ test('ketahanan restart: timer menu tertunda dipulihkan dari daily-state.json se
       stateStore: store1,
       runtime: { ownIds },
       deps: {
-        log: () => {},
+        log: () => { },
         nowFn: () => startTime,
-        sleepFn: async () => {},
+        sleepFn: async () => { },
         setTimeoutFn: (fn, ms) => ({ fn, ms }),
-        clearTimeoutFn: () => {},
+        clearTimeoutFn: () => { },
       },
     });
 
@@ -594,7 +594,7 @@ test('ketahanan restart: timer menu tertunda dipulihkan dari daily-state.json se
     const sentAfterRestart = [];
     const restoredTimers = [];
     const mockSock2 = {
-      async sendPresenceUpdate() {},
+      async sendPresenceUpdate() { },
       async sendMessage(jid, content) {
         const id = `B2-${sentAfterRestart.length + 1}`;
         sentAfterRestart.push({ id, jid, content });
@@ -607,15 +607,15 @@ test('ketahanan restart: timer menu tertunda dipulihkan dari daily-state.json se
       stateStore: store2,
       runtime: { ownIds },
       deps: {
-        log: () => {},
+        log: () => { },
         nowFn: () => restartTime,
-        sleepFn: async () => {},
+        sleepFn: async () => { },
         setTimeoutFn: (fn, ms) => {
           const entry = { fn, ms };
           restoredTimers.push(entry);
           return entry;
         },
-        clearTimeoutFn: () => {},
+        clearTimeoutFn: () => { },
       },
     });
 
@@ -638,15 +638,15 @@ test('ketahanan restart: timer menu tertunda dipulihkan dari daily-state.json se
       stateStore: store3,
       runtime: { ownIds },
       deps: {
-        log: () => {},
+        log: () => { },
         nowFn: () => overdueTime,
-        sleepFn: async () => {},
+        sleepFn: async () => { },
         setTimeoutFn: (fn, ms) => {
           const entry = { fn, ms };
           overdueTimers.push(entry);
           return entry;
         },
-        clearTimeoutFn: () => {},
+        clearTimeoutFn: () => { },
       },
     });
     assert.equal(handler3.restorePendingMenuTimers(mockSock2), 1);
@@ -736,7 +736,7 @@ test('edge-case: sinkronisasi nama kategori, race condition admin_paused, --self
     // 3) Race condition: admin membalas saat sendMessage Tahap 1 sedang in-flight -> admin_paused tidak tertimpa & timer batal
     const raceCustomer = '6287777777777@s.whatsapp.net';
     const raceSock = {
-      async sendPresenceUpdate() {},
+      async sendPresenceUpdate() { },
       async sendMessage(jid, content) {
         // Simulasi admin membalas persis saat bot sedang mengirim pesan awal
         if (jid === raceCustomer) {
@@ -768,7 +768,7 @@ test('edge-case: sinkronisasi nama kategori, race condition admin_paused, --self
       const failStore = new DailyStateStore(path.join(failDir, 'state.json'), 'Asia/Jakarta');
       const failSent = [];
       const failSock = {
-        async sendPresenceUpdate() {},
+        async sendPresenceUpdate() { },
         async sendMessage(jid, content) {
           failSent.push({ jid, content });
           return { key: { id: `F-${failSent.length}` } };
@@ -780,9 +780,9 @@ test('edge-case: sinkronisasi nama kategori, race condition admin_paused, --self
         stateStore: failStore,
         runtime: { ownIds: new Set(['6281111111111@s.whatsapp.net']) },
         deps: {
-          log: () => {},
+          log: () => { },
           nowFn: () => fixedNow,
-          sleepFn: async () => {},
+          sleepFn: async () => { },
           fetchImageFn: async () => {
             throw new Error('network error');
           },
@@ -790,7 +790,7 @@ test('edge-case: sinkronisasi nama kategori, race condition admin_paused, --self
             failTimers.push(fn);
             return fn;
           },
-          clearTimeoutFn: () => {},
+          clearTimeoutFn: () => { },
         },
       });
 
@@ -823,7 +823,7 @@ test('Firebase chat logger: catat seluruh chat masuk, balasan bot, balasan admin
   // 1) Verifikasi degradasi aman saat FIREBASE_ENABLED=false atau file service account tidak ditemukan
   const disabledLogger = createFirebaseChatLogger(
     loadConfig({ FIREBASE_ENABLED: 'false' }),
-    { log: () => {} }
+    { log: () => { } }
   );
   assert.equal(disabledLogger.enabled, false);
 
@@ -1028,7 +1028,7 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
     db: memDb,
     bootstrapUsername: 'superadmin',
     bootstrapPassword: 'PasswordKuat123!',
-    log: () => {},
+    log: () => { },
   });
   await adminStore.ensureBootstrapAdmin();
 
@@ -1057,7 +1057,7 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
     async switchAccount() {
       switchedCount++;
     },
-    async reconnect() {},
+    async reconnect() { },
     listContacts: () => stateStore.listContacts(fixedNow),
     resetContact: (key) => stateStore.resetContact(key, fixedNow),
     getSettings: () => serializeBotSettings(cfg),
@@ -1096,7 +1096,7 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
     sessionSecret: 'test-session-secret-0123456789abcdef',
     botController,
     chatLogger: mockChatLogger,
-    log: () => {},
+    log: () => { },
   });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -1169,10 +1169,16 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
     assert.equal(resetRes.status, 200);
     assert.equal((await resetRes.json()).contacts.length, 0);
 
-    // 6) Ganti nomor WA melalui endpoint kanonik -> memicu switchAccount & mengembalikan QR baru
-    const switchRes = await fetch(`${baseUrl}/api/wa-accounts/default/switch`, {
+    // 6) Ganti nomor WA khusus Super Admin (Admin biasa ditolak 403) -> memicu switchAccount & mengembalikan QR baru
+    const switchForbidden = await fetch(`${baseUrl}/api/wa-accounts/default/switch`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(switchForbidden.status, 403);
+
+    const switchRes = await fetch(`${baseUrl}/api/wa-accounts/default/switch`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${superToken}` },
     });
     assert.equal(switchRes.status, 200);
     const switchJson = await switchRes.json();
@@ -1188,7 +1194,7 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
     assert.equal(removedPauseRes.status, 404);
     const removedLegacySwitch = await fetch(`${baseUrl}/api/bot/switch-account`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${adminToken}` },
+      headers: { Authorization: `Bearer ${superToken}` },
     });
     assert.equal(removedLegacySwitch.status, 404);
 
@@ -1206,8 +1212,15 @@ test('Admin Dashboard API & Multi-Admin Auth: login, role guard, CRUD admin, kon
     assert.match(fs.readFileSync(envFile, 'utf8'), /WORK_END=17:00/);
     assert.match(fs.readFileSync(envFile, 'utf8'), /MENU_DELAY_SECONDS=90/);
 
-    // 8) Export CSV menyertakan UTF-8 BOM (EF BB BF) & escape tanda kutip
-    const csvRes = await fetch(`${baseUrl}/api/logs/export.csv?token=${encodeURIComponent(adminToken)}`);
+    // 8) Export CSV wajib pakai header Authorization: Bearer (query ?token= ditolak 401), menyertakan UTF-8 BOM & escape kutip
+    const queryTokenRejected = await fetch(
+      `${baseUrl}/api/logs/export.csv?token=${encodeURIComponent(adminToken)}`
+    );
+    assert.equal(queryTokenRejected.status, 401);
+
+    const csvRes = await fetch(`${baseUrl}/api/logs/export.csv`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
     assert.equal(csvRes.status, 200);
     const csvBuf = Buffer.from(await csvRes.arrayBuffer());
     assert.deepEqual([...csvBuf.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
@@ -1241,7 +1254,7 @@ test('Shared Live Inbox & Multi-WA: kunci otomatis saat Admin B balas -> Admin A
     db: memDb,
     bootstrapUsername: 'superadmin',
     bootstrapPassword: 'SuperPassword1!',
-    log: () => {},
+    log: () => { },
   });
   await adminStore.ensureBootstrapAdmin();
   const adminA = await adminStore.createAdmin({
@@ -1259,7 +1272,7 @@ test('Shared Live Inbox & Multi-WA: kunci otomatis saat Admin B balas -> Admin A
 
   const inboxStore = createInboxStore({
     db: memDb,
-    log: () => {},
+    log: () => { },
   });
 
   // Simulasi chat masuk dari pelanggan ke nomor WA kedua ("wa_sales2")
@@ -1292,15 +1305,15 @@ test('Shared Live Inbox & Multi-WA: kunci otomatis saat Admin B balas -> Admin A
       mockAccounts.push(created);
       return created;
     },
-    async switchAccount() {},
-    async reconnect() {},
+    async switchAccount() { },
+    async reconnect() { },
     async removeAccount(id) {
       const idx = mockAccounts.findIndex((a) => a.id === id);
       if (idx >= 0) mockAccounts.splice(idx, 1);
     },
     listContacts: () => [],
     resetContact: () => false,
-    pauseContact: () => {},
+    pauseContact: () => { },
     getSettings: () => serializeBotSettings(cfg),
     updateSettings: (p) => p,
     async sendDashboardAdminReply(accountId, payload) {
@@ -1331,7 +1344,7 @@ test('Shared Live Inbox & Multi-WA: kunci otomatis saat Admin B balas -> Admin A
     botController,
     chatLogger: { enabled: false, async queryChatLogs() { return { logs: [], stats: {} }; } },
     inboxStore,
-    log: () => {},
+    log: () => { },
   });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -1466,7 +1479,7 @@ test('src/wa-manager.js: registry multi-WA, batas 10 akun, proteksi hapus defaul
     };
     const inboxStore = createInboxStore({
       db: createInMemoryFirestoreDb(),
-      log: () => {},
+      log: () => { },
     });
 
     const socketsByAccount = new Map();
@@ -1488,8 +1501,8 @@ test('src/wa-manager.js: registry multi-WA, batas 10 akun, proteksi hapus defaul
           sent.push({ id, jid, content });
           return { key: { id } };
         },
-        async logout() {},
-        end() {},
+        async logout() { },
+        end() { },
         emitOpen() {
           const fn = listeners.get('connection.update');
           if (fn) return fn({ connection: 'open' });
@@ -1503,7 +1516,7 @@ test('src/wa-manager.js: registry multi-WA, batas 10 akun, proteksi hapus defaul
       config: cfg,
       chatLogger: mockChatLogger,
       inboxStore,
-      log: () => {},
+      log: () => { },
       createSocketFn: createFakeSocket,
     });
 
@@ -1681,7 +1694,7 @@ test('src/firebase-logger.js (queryChatLogs & queryThreadMessages) dan prioritas
     },
   };
 
-  const fsLogger = createFirestoreChatLoggerFromDb(mockDb, loadConfig({}), { log: () => {} });
+  const fsLogger = createFirestoreChatLoggerFromDb(mockDb, loadConfig({}), { log: () => { } });
 
   // Filter rfq_only dan stats.rfq harus konsisten (cocokkan optionId MENU_OPTION_ID.RFQ + isRfqFormSubmission)
   const rfqOnly = await fsLogger.queryChatLogs({ eventType: 'rfq_only' });
@@ -1856,7 +1869,7 @@ test('sinkronisasi dinamis jadwal menu.json + filter jalur WA/admin & export Exc
         }),
       }),
     };
-    const fsLogger = createFirestoreChatLoggerFromDb(fakeDb, cfg, { log: () => {} });
+    const fsLogger = createFirestoreChatLoggerFromDb(fakeDb, cfg, { log: () => { } });
 
     const byAccount = await fsLogger.queryChatLogs({ accountId: 'wa_sales2' });
     assert.equal(byAccount.logs.length, 2);
@@ -1887,9 +1900,238 @@ test('sinkronisasi dinamis jadwal menu.json + filter jalur WA/admin & export Exc
     assert.equal(sheet.getRow(1).getCell(3).value, 'Jalur WA');
     assert.equal(sheet.getRow(1).getCell(8).value, 'Nama Admin');
     assert.equal(sheet.getRow(2).getCell(3).value, 'WA Sales 2');
-    assert.equal(sheet.getRow(3).getCell(8).value, 'Rani CS');
-    assert.match(String(sheet.getRow(2).getCell(11).value), /^'- Nama & Nama Perusahaan:/);
+    assert.equal(sheet.getRow(2).getCell(8).value, 'Rani CS');
+    assert.match(String(sheet.getRow(3).getCell(11).value), /^'- Nama & Nama Perusahaan:/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Spec (c) edge-cases: kunci HP manual, rollback gagal kirim, auto-release saat admin dihapus, query where() Firestore, RFQ langsung, dan clear state saat switch WA', async () => {
+  // 1) Kunci otomatis saat admin balas dari HP, rollback kunci saat gagal kirim WA, & auto-release saat admin dinonaktifkan/dihapus
+  const memDb = createInMemoryFirestoreDb();
+  const bootstrapLogs = [];
+  const adminStore = createAdminStore({
+    db: memDb,
+    bootstrapUsername: 'superadmin',
+    bootstrapPassword: '', // kosong -> harus generate password acak aman
+    log: (m) => bootstrapLogs.push(m),
+  });
+  await adminStore.ensureBootstrapAdmin();
+  assert.ok(bootstrapLogs.some((m) => /password acak sekali tampil:/i.test(m)));
+
+  const superAdmin = (await adminStore.listAdmins())[0];
+  const adminA = await adminStore.createAdmin({
+    username: 'admin_a',
+    name: 'Admin A',
+    password: 'PasswordA1!',
+    role: 'admin',
+  });
+  const inboxStore = createInboxStore({ db: memDb, log: () => {} });
+
+  // Pelanggan chat lalu admin membalas langsung dari HP -> thread langsung terkunci (wa_phone_admin)
+  const hpCustomer = '6281444445555@s.whatsapp.net';
+  const hpThreadId = makeThreadId('default', hpCustomer);
+  await inboxStore.recordMessage({
+    accountId: 'default',
+    contactKey: hpCustomer,
+    senderRole: 'customer',
+    text: 'Halo dari pelanggan',
+  });
+  await inboxStore.recordMessage({
+    accountId: 'default',
+    contactKey: hpCustomer,
+    direction: 'outgoing',
+    senderRole: 'admin',
+    text: 'Halo, admin balas langsung dari HP',
+  });
+  const hpThread = await inboxStore.getThread(hpThreadId);
+  assert.equal(hpThread.lockStatus, 'claimed');
+  assert.equal(hpThread.assignedTo.adminId, 'wa_phone_admin');
+
+  // Admin A di Dashboard ditolak (409) saat coba ambil/balas thread yang dibalas dari HP
+  await assert.rejects(() => inboxStore.claimThread(hpThreadId, adminA), { statusCode: 409 });
+
+  // Rollback kunci saat sendDashboardAdminReply gagal
+  const failCustomer = '6281444446666@s.whatsapp.net';
+  const failThreadId = makeThreadId('default', failCustomer);
+  await inboxStore.recordMessage({
+    accountId: 'default',
+    contactKey: failCustomer,
+    senderRole: 'customer',
+    text: 'Halo',
+  });
+
+  const cfg = loadConfig({ API_CORS_ORIGIN: 'http://localhost:5173' });
+  const server = createApiServer({
+    config: cfg,
+    adminStore,
+    sessionSecret: 'test-spec-c-secret-0123456789abcdef',
+    botController: {
+      getStatus: () => ({ state: 'disconnected', accounts: [] }),
+      listAccounts: () => [],
+      listContacts: () => [],
+      getSettings: () => serializeBotSettings(cfg),
+      async sendDashboardAdminReply() {
+        throw new Error('Nomor WhatsApp sedang tidak terhubung.');
+      },
+    },
+    chatLogger: { enabled: false, async queryChatLogs() { return { logs: [], stats: {} }; } },
+    inboxStore,
+    log: () => {},
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // Login Admin A & Super Admin
+    await adminStore.updateAdmin(superAdmin.id, { password: 'SuperPassword1!' });
+    const tokenSuper = (
+      await (
+        await fetch(`${baseUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: 'superadmin', password: 'SuperPassword1!' }),
+        })
+      ).json()
+    ).token;
+    const tokenA = (
+      await (
+        await fetch(`${baseUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: 'admin_a', password: 'PasswordA1!' }),
+        })
+      ).json()
+    ).token;
+
+    // Kirim balasan gagal -> status 500 dan kunci HARUS di-rollback ke open!
+    const failedReply = await fetch(`${baseUrl}/api/inbox/${encodeURIComponent(failThreadId)}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ text: 'Tes gagal kirim' }),
+    });
+    assert.equal(failedReply.status, 500);
+    const afterFailThread = await inboxStore.getThread(failThreadId);
+    assert.equal(afterFailThread.assignedTo, null);
+    assert.equal(afterFailThread.lockStatus, 'open');
+
+    // Admin A klaim thread -> lalu Super Admin menonaktifkan Admin A -> kunci otomatis dilepas!
+    await inboxStore.claimThread(failThreadId, adminA);
+    assert.equal((await inboxStore.getThread(failThreadId)).assignedTo.adminId, adminA.id);
+
+    const disableRes = await fetch(`${baseUrl}/api/admins/${adminA.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSuper}` },
+      body: JSON.stringify({ active: false }),
+    });
+    assert.equal(disableRes.status, 200);
+    assert.equal((await inboxStore.getThread(failThreadId)).assignedTo, null);
+
+    // GET /api/inbox mengembalikan totalCount tak terfilter saat filter status=open aktif
+    const openOnlyRes = await fetch(`${baseUrl}/api/inbox?status=open`, {
+      headers: { Authorization: `Bearer ${tokenSuper}` },
+    });
+    const openOnlyJson = await openOnlyRes.json();
+    assert.equal(openOnlyJson.threads.length, 1); // hanya failThreadId yang open
+    assert.equal(openOnlyJson.totalCount, 2); // total tetap 2 (hpThreadId + failThreadId)
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+
+  // 2) Query Firestore memakai where('dateKey') & where('contactKey') agar riwayat lama ditemukan
+  let whereCalls = [];
+  const indexedDocs = [
+    {
+      id: 'old1',
+      data: {
+        contactKey: '6281000009999@s.whatsapp.net',
+        dateKey: '2026-10-01',
+        createdAtIso: '2026-10-01T01:00:00.000Z',
+        senderRole: 'customer',
+        text: 'Pesan lama',
+        meta: { accountId: 'default' },
+      },
+    },
+  ];
+  const whereDb = {
+    collection: () => ({
+      where(field, op, val) {
+        whereCalls.push({ field, op, val });
+        return {
+          async get() {
+            const matched = indexedDocs.filter((d) => d.data[field] === val);
+            return { docs: matched.map((d) => ({ id: d.id, data: () => d.data })) };
+          },
+        };
+      },
+    }),
+  };
+  const whereLogger = createFirestoreChatLoggerFromDb(whereDb, cfg, { log: () => {} });
+  const histByDate = await whereLogger.queryChatLogs({ dateKey: '2026-10-01' });
+  assert.equal(histByDate.logs.length, 1);
+  const histThread = await whereLogger.queryThreadMessages('6281000009999@s.whatsapp.net', 'default');
+  assert.equal(histThread.length, 1);
+  assert.ok(whereCalls.some((c) => c.field === 'dateKey' && c.val === '2026-10-01'));
+  assert.ok(whereCalls.some((c) => c.field === 'contactKey'));
+
+  // 3) Deteksi form RFQ langsung tanpa harus menunggu menuSent: true (misal setelah reset 00:00)
+  const rfqHarness = createMenuTestHarness();
+  try {
+    await rfqHarness.handler(rfqHarness.mockSock, {
+      key: { id: 'RFQ-DIRECT', remoteJid: '6281999997777@s.whatsapp.net', fromMe: false },
+      pushName: 'Andi',
+      messageTimestamp: rfqHarness.fixedTs,
+      message: {
+        conversation: '- Nama & Nama Perusahaan: Andi / PT Sukses\n- Email: andi@sukses.co.id',
+      },
+    });
+    assert.equal(rfqHarness.sentPayloads.length, 1);
+    assert.match(rfqHarness.sentPayloads[0].content.interactive.body, /Terima kasih.*RFQ/i);
+    assert.equal(rfqHarness.scheduled.length, 0); // tidak menjadwalkan timer menu 2 menit yang redundan
+  } finally {
+    rfqHarness.cleanup();
+  }
+
+  // 4) switchAccount membersihkan daily-state & thread lama milik akun tersebut
+  const tmpSwitchDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-switch-clean-'));
+  try {
+    const swDb = createInMemoryFirestoreDb();
+    const swInbox = createInboxStore({ db: swDb, log: () => {} });
+    const swCfg = {
+      ...loadConfig({ MENU_ENABLED: 'false' }),
+      rootDir: tmpSwitchDir,
+      authDir: path.join(tmpSwitchDir, 'auth_info'),
+      stateFile: path.join(tmpSwitchDir, 'data', 'daily-state.json'),
+      qrImagePath: path.join(tmpSwitchDir, 'qr.png'),
+    };
+    const mgr = createWaAccountManager({
+      config: swCfg,
+      chatLogger: { enabled: false, async logChat() {} },
+      inboxStore: swInbox,
+      log: () => {},
+      createSocketFn: () => ({
+        user: { id: '6281000000000@s.whatsapp.net' },
+        ev: { on() {} },
+        async logout() {},
+        end() {},
+      }),
+    });
+    await mgr.startAll();
+    await swInbox.recordMessage({
+      accountId: 'default',
+      contactKey: '6281111112222@s.whatsapp.net',
+      senderRole: 'customer',
+      text: 'Chat lama sebelum ganti nomor',
+    });
+    assert.equal((await swInbox.listThreads({ accountId: 'default' })).length, 1);
+
+    await mgr.switchAccount('default');
+    assert.equal((await swInbox.listThreads({ accountId: 'default' })).length, 0);
+    assert.equal(mgr.listAllContacts().length, 0);
+    await mgr.shutdownAll();
+  } finally {
+    fs.rmSync(tmpSwitchDir, { recursive: true, force: true });
   }
 });

@@ -94,7 +94,7 @@ export function loadConfig(env = process.env) {
   const firebaseThreadsCollection = (env.FIREBASE_THREADS_COLLECTION || 'wa_chat_threads').trim();
   const adminSessionSecret = (env.ADMIN_SESSION_SECRET || '').trim();
   const bootstrapAdminUsername = (env.ADMIN_USERNAME || DEFAULT_BOOTSTRAP_ADMIN.USERNAME).trim();
-  const bootstrapAdminPassword = (env.ADMIN_PASSWORD || DEFAULT_BOOTSTRAP_ADMIN.PASSWORD).trim();
+  const bootstrapAdminPassword = (env.ADMIN_PASSWORD || '').trim();
 
   return {
     rootDir: ROOT_DIR,

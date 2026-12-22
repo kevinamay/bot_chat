@@ -25,6 +25,7 @@ function formatShortTime(iso) {
 export function InboxTab({ currentUser }) {
   const isSuperAdmin = currentUser?.role === 'super_admin';
   const [threads, setThreads] = useState([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [activeAdmins, setActiveAdmins] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [selectedId, setSelectedId] = useState('');
@@ -51,6 +52,7 @@ export function InboxTab({ currentUser }) {
         search,
       });
       setThreads(data.threads || []);
+      setTotalCount(typeof data.totalCount === 'number' ? data.totalCount : (data.threads || []).length);
       setActiveAdmins(data.activeAdmins || []);
       setAccounts(data.accounts || []);
     } catch (err) {
@@ -183,7 +185,7 @@ export function InboxTab({ currentUser }) {
                 className={`pill-btn ${filterMode === 'all' ? 'active' : ''}`}
                 onClick={() => setFilterMode('all')}
               >
-                Semua ({threads.length})
+                Semua ({totalCount})
               </button>
               <button
                 className={`pill-btn ${filterMode === 'open' ? 'active' : ''}`}

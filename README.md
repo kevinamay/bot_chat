@@ -55,7 +55,7 @@ Edit `.env` lalu restart bot (`Ctrl + C` lalu `npm start`):
 - `API_HOST`, `API_PORT`: alamat bind & port REST API Admin Dashboard (default `127.0.0.1`, port `3001`).
 - `API_CORS_ORIGIN`: origin frontend yang diizinkan mengakses REST API (pisahkan dengan koma; default `http://localhost:5173`).
 - `ADMIN_SESSION_SECRET`: secret penandatanganan token sesi login (min. 16 karakter; jika kosong otomatis dibuat & disimpan di `data/.session-secret`).
-- `ADMIN_USERNAME`, `ADMIN_PASSWORD`: kredensial akun Super Admin awal yang otomatis dibuat jika belum ada akun admin (default `superadmin` / `AsiaPlastik2026!`).
+- `ADMIN_USERNAME`, `ADMIN_PASSWORD`: kredensial akun Super Admin awal yang otomatis dibuat jika belum ada akun admin (jika `ADMIN_PASSWORD` kosong, password acak aman otomatis dibuat dan dicetak sekali di log startup).
 
 ### 2. Penyimpanan Log Chat ke Firebase Firestore (Opsional)
 1. Buka **Firebase Console** → **Project Settings** → **Service Accounts** → klik **Generate new private key** untuk mengunduh file JSON.
@@ -70,7 +70,7 @@ Proyek ini menyediakan **Web Admin Dashboard (React + Vite)** terpisah yang terh
 2. **Multi-Nomor & QR WA:** kelola 1 atau banyak nomor WhatsApp sekaligus (masing-masing scan QR sendiri langsung di web), ganti nomor tanpa hapus folder manual, atau tambah jalur WA baru (khusus Super Admin).
 3. **Riwayat Chat & Form RFQ (Firestore):** cari/filter seluruh log chat (`wa_chat_logs`) + **Export CSV (Excel)**.
 4. **Kontrol Bot & Kontak:** lihat kontak hari ini di semua jalur WA, reset/aktifkan bot lagi untuk nomor yang terkena `admin_paused`, dan ubah jadwal/jeda menu langsung dari web.
-5. **Manajemen Akses Multi-Admin:** login dengan role `super_admin` & `admin`, tersimpan di Firestore collection `admin_users` (akun Super Admin awal dibuat otomatis dari `ADMIN_USERNAME` & `ADMIN_PASSWORD` di `.env`, default `superadmin` / `AsiaPlastik2026!`).
+5. **Manajemen Akses Multi-Admin:** login dengan role `super_admin` & `admin`, tersimpan di Firestore collection `admin_users` (akun Super Admin awal dibuat otomatis dari `ADMIN_USERNAME` & `ADMIN_PASSWORD` di `.env`, atau password acak aman yang dicetak sekali di terminal bila `ADMIN_PASSWORD` belum diisi).
 
 Cara menjalankan kedua server secara lokal:
 ```powershell

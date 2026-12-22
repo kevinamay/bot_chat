@@ -56,6 +56,10 @@ export default function App() {
     restoreSession();
   }, []);
 
+  const accountsStateKey = (botStatus?.accounts || [])
+    .map((a) => `${a.id}:${a.state}`)
+    .join('|');
+
   useEffect(() => {
     if (!user) return;
     refreshBotStatus();
@@ -63,7 +67,7 @@ export default function App() {
     const intervalMs = anyPendingQr || botStatus?.state !== 'connected' ? 3000 : 8000;
     const timer = setInterval(refreshBotStatus, intervalMs);
     return () => clearInterval(timer);
-  }, [user, botStatus?.state, botStatus?.accounts?.length, refreshBotStatus]);
+  }, [user, botStatus?.state, accountsStateKey, refreshBotStatus]);
 
   if (checkingAuth) {
     return (

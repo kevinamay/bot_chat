@@ -146,4 +146,9 @@ export class DailyStateStore {
     this._save();
     return true;
   }
+
+  clearAllContacts(date = new Date()) {
+    this.data = { date: this._todayKey(date), contacts: {} };
+    this._save();
+  }
 }

@@ -8,6 +8,7 @@ import {
   buildRfqSubmittedPayload,
   buildWelcomeMenuPayload,
   extractDisplayName,
+  isRfqFormSubmission,
   matchMenuSelection,
   sendWithFallback,
 } from './menu.js';
@@ -15,7 +16,7 @@ import {
   fetchProductImageBuffer,
   formatProductPhotoCaption,
 } from './catalog.js';
-import { CONTACT_STATUS, MENU_STAGE } from './constants.js';
+import { CONTACT_STATUS, MENU_OPTION_ID, MENU_STAGE } from './constants.js';
 import { createNoopChatLogger } from './firebase-logger.js';
 import {
   extractContactInfo,
@@ -644,16 +645,26 @@ export function createMessageHandler({
     }
 
     const currentStage = existingRecord?.menuStage || MENU_STAGE.MAIN;
-    // Hanya terima interaksi menu jika menu interaktif memang sudah dikirim ke kontak ini
+    // Deteksi pengiriman form RFQ berlaku kapan saja (termasuk setelah reset 00:00 atau sebelum menu 2 menit terkirim)
+    const directRfqOption =
+      config.menu && isRfqFormSubmission(plainText)
+        ? config.menu.options.find((opt) => opt.id === MENU_OPTION_ID.RFQ)
+        : null;
+    const directRfqMatch = directRfqOption
+      ? { type: 'rfq_submitted', option: directRfqOption, fromButton: false }
+      : null;
+
+    // Untuk interaksi menu/tombol lainnya, hanya terima jika menu interaktif sudah dikirim ke kontak ini
     const menuMatch =
-      config.menu && existingRecord?.menuSent
+      directRfqMatch ||
+      (config.menu && existingRecord?.menuSent
         ? matchMenuSelection(config.menu, msg, plainText, {
             stage: currentStage,
             catalog: config.catalog,
           })
-        : null;
+        : null);
 
-    // Jika sudah dibalas bot hari ini: hanya proses bila menu sudah tampil & pelanggan memilih opsi/kategori
+    // Jika sudah dibalas bot hari ini: hanya proses bila ada kecocokan menu/RFQ
     if (existingRecord && !menuMatch) {
       return;
     }
@@ -661,9 +672,10 @@ export function createMessageHandler({
     // Kunci sementara agar chat beruntun dalam 1 detik tidak memicu balasan ganda
     inProgressContacts.add(contact.contactKey);
     try {
-      const delayMs = existingRecord
-        ? Math.min(randomDelayMs(config.replyDelayMinMs, config.replyDelayMaxMs), 1200)
-        : randomDelayMs(config.replyDelayMinMs, config.replyDelayMaxMs);
+      const delayMs =
+        existingRecord || menuMatch
+          ? Math.min(randomDelayMs(config.replyDelayMinMs, config.replyDelayMaxMs), 1200)
+          : randomDelayMs(config.replyDelayMinMs, config.replyDelayMaxMs);
 
       // Tampilkan status "sedang mengetik..." agar terasa natural
       await sock.sendPresenceUpdate('composing', contact.replyJid).catch(() => {});
@@ -675,7 +687,7 @@ export function createMessageHandler({
         await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
         return;
       }
-      if (!existingRecord && latestRecord) {
+      if (!existingRecord && !menuMatch && latestRecord) {
         await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
         return;
       }
@@ -683,9 +695,23 @@ export function createMessageHandler({
       const reply = getReplyForNow(config, nowFn());
       const ctx = { sock, contact, displayName, reply };
 
-      if (existingRecord && menuMatch) {
+      if (menuMatch) {
+        if (menuMatch.type === 'rfq_submitted') {
+          cancelPendingMenuTimer(contact.contactKey);
+        }
         const { nextStage, label } = await sendMenuSelectionReply(ctx, menuMatch);
-        stateStore.setMenuStage(contact.contactKey, nextStage, nowFn());
+        if (!existingRecord) {
+          stateStore.markBotReplied(contact.contactKey, reply.mode, nowFn(), {
+            menuStage: nextStage,
+            menuSent: true,
+            menuDueAt: null,
+            replyJid: contact.replyJid,
+            displayName,
+            phoneNumber: contact.phoneNumber,
+          });
+        } else {
+          stateStore.markMenuSent(contact.contactKey, nowFn(), nextStage);
+        }
         await sock.sendPresenceUpdate('paused', contact.replyJid).catch(() => {});
 
         log(

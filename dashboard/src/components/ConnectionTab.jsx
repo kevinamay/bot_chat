@@ -253,13 +253,15 @@ export function ConnectionTab({ botStatus, currentUser, onRefresh }) {
                 >
                   <RefreshCw size={13} /> Sambungkan Ulang
                 </button>
-                <button
-                  className="btn btn-danger btn-sm"
-                  onClick={() => setConfirmSwitchAccount(acc)}
-                  disabled={isBusy}
-                >
-                  <LogOut size={13} /> Ganti Nomor / QR Baru
-                </button>
+                {isSuperAdmin && (
+                  <button
+                    className="btn btn-danger btn-sm"
+                    onClick={() => setConfirmSwitchAccount(acc)}
+                    disabled={isBusy}
+                  >
+                    <LogOut size={13} /> Ganti Nomor / QR Baru
+                  </button>
+                )}
                 {!acc.isDefault && isSuperAdmin && (
                   <button
                     className="btn btn-outline btn-sm"

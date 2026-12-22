@@ -61,7 +61,7 @@ export async function apiRequest(
   return data;
 }
 
-function buildLogFilterParams(filters = {}, { includeToken = false } = {}) {
+function buildLogFilterParams(filters = {}) {
   const params = new URLSearchParams();
   if (filters.limit) params.set('limit', String(filters.limit));
   if (filters.role) params.set('role', filters.role);
@@ -70,19 +70,50 @@ function buildLogFilterParams(filters = {}, { includeToken = false } = {}) {
   if (filters.accountId) params.set('accountId', filters.accountId);
   if (filters.adminUsername) params.set('adminUsername', filters.adminUsername);
   if (filters.search) params.set('search', filters.search);
-  if (includeToken) {
-    const token = getStoredToken();
-    if (token) params.set('token', token);
-  }
   return params;
 }
 
-export function buildCsvExportUrl(filters = {}) {
-  return `${API_BASE}/api/logs/export.csv?${buildLogFilterParams(filters, { includeToken: true }).toString()}`;
-}
+/**
+ * Mengunduh file ekspor log (csv/xlsx) secara aman memakai header Authorization: Bearer
+ * tanpa menaruh token sesi di query URL.
+ */
+export async function downloadLogExport(format, filters = {}) {
+  const ext = format === 'xlsx' ? 'xlsx' : 'csv';
+  const params = buildLogFilterParams(filters);
+  const token = getStoredToken();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
 
-export function buildXlsxExportUrl(filters = {}) {
-  return `${API_BASE}/api/logs/export.xlsx?${buildLogFilterParams(filters, { includeToken: true }).toString()}`;
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/api/logs/export.${ext}?${params.toString()}`, {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Unduh file ekspor melebihi batas waktu.');
+    }
+    throw new Error(`Gagal menghubungi server bot (${API_BASE}).`);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || `Gagal mengunduh ekspor (HTTP ${res.status})`);
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `wa-chat-logs-${new Date().toISOString().slice(0, 10)}.${ext}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const api = {

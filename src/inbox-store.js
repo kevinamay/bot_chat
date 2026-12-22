@@ -12,6 +12,18 @@ export function makeThreadId(accountId, contactKey) {
 }
 
 function buildNextThreadRecord(prev, incoming) {
+  // Jika admin membalas langsung dari HP/WA Web pada thread yang masih terbuka,
+  // otomatis kunci thread agar admin lain di Dashboard tidak bisa membalas ganda.
+  let assignedTo = prev?.assignedTo || null;
+  if (incoming.senderRole === 'admin' && !assignedTo && !incoming.adminUsername) {
+    assignedTo = {
+      adminId: 'wa_phone_admin',
+      username: 'wa_hp',
+      name: 'Admin HP (WA Langsung)',
+      claimedAt: incoming.timestampIso,
+    };
+  }
+
   return {
     threadId: incoming.threadId,
     accountId: incoming.accountId,
@@ -29,8 +41,8 @@ function buildNextThreadRecord(prev, incoming) {
         : incoming.senderRole === 'admin'
           ? 0
           : prev?.unreadCount || 0,
-    lockStatus: prev?.assignedTo ? 'claimed' : 'open',
-    assignedTo: prev?.assignedTo || null,
+    lockStatus: assignedTo ? 'claimed' : 'open',
+    assignedTo,
     updatedAt: incoming.timestampIso,
   };
 }
@@ -247,7 +259,62 @@ export function createInboxStore({
   }
 
   async function assertAndLockForReply(threadId, user) {
-    return await claimThread(threadId, user);
+    let wasNewlyClaimed = false;
+    const thread = await mutateThreadAtomically(threadId, (current) => {
+      if (current.assignedTo && current.assignedTo.adminId !== user.id) {
+        throw new LockConflictError(
+          `Chat ini sedang ditangani dan dikunci oleh ${current.assignedTo.name} (@${current.assignedTo.username}).`,
+          current.assignedTo
+        );
+      }
+      wasNewlyClaimed = !current.assignedTo;
+      return {
+        ...current,
+        lockStatus: 'claimed',
+        assignedTo: current.assignedTo || buildAssigned(user),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    return { thread, wasNewlyClaimed };
+  }
+
+  /**
+   * Melepas semua kunci thread yang dipegang admin tertentu (dipanggil saat akun admin dihapus/dinonaktifkan).
+   */
+  async function releaseAllForAdmin(adminId) {
+    if (!adminId) return 0;
+    const snap = await db.collection(collectionName).get();
+    let released = 0;
+    const nowIso = new Date().toISOString();
+    for (const doc of snap.docs) {
+      const data = doc.data();
+      if (data?.assignedTo?.adminId === adminId) {
+        await db.collection(collectionName).doc(doc.id).set(
+          { lockStatus: 'open', assignedTo: null, updatedAt: nowIso },
+          { merge: true }
+        );
+        released++;
+      }
+    }
+    return released;
+  }
+
+  /**
+   * Menghapus thread lama milik akun WA tertentu (dipanggil saat ganti/hapus nomor WA agar tidak tercampur).
+   */
+  async function clearAccountThreads(accountId) {
+    if (!accountId) return 0;
+    const snap = await db.collection(collectionName).get();
+    let removed = 0;
+    for (const doc of snap.docs) {
+      const data = doc.data();
+      if ((data?.accountId || 'default') === accountId) {
+        await db.collection(collectionName).doc(doc.id).delete();
+        recentMessagesByThread.delete(doc.id);
+        removed++;
+      }
+    }
+    return removed;
   }
 
   return {
@@ -261,5 +328,7 @@ export function createInboxStore({
     transferThread,
     takeoverThread,
     assertAndLockForReply,
+    releaseAllForAdmin,
+    clearAccountThreads,
   };
 }

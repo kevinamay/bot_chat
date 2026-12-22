@@ -105,7 +105,7 @@ export function createAdminStore({
   db,
   collectionName = 'admin_users',
   bootstrapUsername = DEFAULT_BOOTSTRAP_ADMIN.USERNAME,
-  bootstrapPassword = DEFAULT_BOOTSTRAP_ADMIN.PASSWORD,
+  bootstrapPassword = '',
   log = console.log,
 } = {}) {
   if (!db) {
@@ -131,7 +131,10 @@ export function createAdminStore({
     if (existing.length > 0) return null;
 
     const username = normalizeUsername(bootstrapUsername) || DEFAULT_BOOTSTRAP_ADMIN.USERNAME;
-    const password = String(bootstrapPassword || DEFAULT_BOOTSTRAP_ADMIN.PASSWORD);
+    const isGenerated = !bootstrapPassword || String(bootstrapPassword).trim().length < 6;
+    const password = isGenerated
+      ? crypto.randomBytes(12).toString('base64url')
+      : String(bootstrapPassword).trim();
     const nowIso = new Date().toISOString();
     const user = {
       id: crypto.randomUUID(),
@@ -145,7 +148,11 @@ export function createAdminStore({
       lastLoginAt: null,
     };
     await saveUserRaw(user);
-    log(`[ADMIN AUTH] Akun Super Admin awal dibuat (${username}) di Firestore:${collectionName}.`);
+    log(
+      isGenerated
+        ? `[ADMIN AUTH] Akun Super Admin awal dibuat (${username}) di Firestore:${collectionName} dengan password acak sekali tampil: ${password}`
+        : `[ADMIN AUTH] Akun Super Admin awal dibuat (${username}) di Firestore:${collectionName}.`
+    );
     return sanitizeUser(user);
   }
 

@@ -8,7 +8,7 @@ import {
   AlertCircle,
   Smartphone,
 } from 'lucide-react';
-import { api, buildCsvExportUrl, buildXlsxExportUrl } from '../api.js';
+import { api, downloadLogExport } from '../api.js';
 
 function roleBadge(role) {
   if (role === 'customer') return { cls: 'info', label: 'Pelanggan' };
@@ -41,6 +41,7 @@ export function LogsTab() {
   });
   const [firebaseEnabled, setFirebaseEnabled] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState('');
   const [error, setError] = useState('');
 
   const [filters, setFilters] = useState({
@@ -75,6 +76,18 @@ export function LogsTab() {
   function handleFilterSubmit(e) {
     e.preventDefault();
     loadLogs(filters);
+  }
+
+  async function handleExport(format) {
+    setExporting(format);
+    setError('');
+    try {
+      await downloadLogExport(format, filters);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setExporting('');
+    }
   }
 
   return (
@@ -145,24 +158,23 @@ export function LogsTab() {
             >
               <RefreshCw size={14} /> Refresh
             </button>
-            <a
+            <button
+              type="button"
               className="btn btn-outline btn-sm"
-              href={buildCsvExportUrl(filters)}
-              target="_blank"
-              rel="noreferrer"
-              style={{ textDecoration: 'none' }}
+              onClick={() => handleExport('csv')}
+              disabled={Boolean(exporting)}
             >
-              <Download size={14} /> Export CSV
-            </a>
-            <a
+              <Download size={14} /> {exporting === 'csv' ? 'Mengunduh...' : 'Export CSV'}
+            </button>
+            <button
+              type="button"
               className="btn btn-primary btn-sm"
-              href={buildXlsxExportUrl(filters)}
-              target="_blank"
-              rel="noreferrer"
-              style={{ textDecoration: 'none' }}
+              onClick={() => handleExport('xlsx')}
+              disabled={Boolean(exporting)}
             >
-              <FileSpreadsheet size={14} /> Export Excel (.xlsx)
-            </a>
+              <FileSpreadsheet size={14} />{' '}
+              {exporting === 'xlsx' ? 'Mengunduh...' : 'Export Excel (.xlsx)'}
+            </button>
           </div>
         </div>
 

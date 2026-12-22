@@ -128,13 +128,19 @@ export function createFirestoreChatLoggerFromDb(db, config, { log = console.log 
       search = '',
     } = {}) {
       const cappedLimit = Math.min(Math.max(Number(limit) || 200, 1), 500);
-      const snap = await db
-        .collection(collectionName)
-        .orderBy('createdAt', 'desc')
-        .limit(cappedLimit)
-        .get();
+      const colRef = db.collection(collectionName);
+      let snap;
+      // Gunakan query where('dateKey') bila filter tanggal diisi agar log historis tidak terpotong batas global
+      if (dateKey && typeof colRef.where === 'function') {
+        snap = await colRef.where('dateKey', '==', dateKey).get();
+      } else {
+        snap = await colRef.orderBy('createdAt', 'desc').limit(cappedLimit).get();
+      }
 
-      const allDocs = snap.docs.map(normalizeLogDoc);
+      const allDocs = snap.docs
+        .map(normalizeLogDoc)
+        .sort((a, b) => String(b.createdAtIso || '').localeCompare(String(a.createdAtIso || '')))
+        .slice(0, cappedLimit);
 
       const searchLower = String(search || '').trim().toLowerCase();
       const adminFilterLower = String(adminUsername || '').trim().toLowerCase();
@@ -177,11 +183,14 @@ export function createFirestoreChatLoggerFromDb(db, config, { log = console.log 
     },
     async queryThreadMessages(contactKey, accountId = '', limit = 100) {
       if (!contactKey) return [];
-      const snap = await db
-        .collection(collectionName)
-        .orderBy('createdAt', 'desc')
-        .limit(400)
-        .get();
+      const colRef = db.collection(collectionName);
+      let snap;
+      // Query langsung per contactKey (indeks single-field otomatis di Firestore) agar riwayat thread lama tetap ditemukan
+      if (typeof colRef.where === 'function') {
+        snap = await colRef.where('contactKey', '==', contactKey).get();
+      } else {
+        snap = await colRef.orderBy('createdAt', 'desc').limit(400).get();
+      }
 
       const matched = [];
       for (const doc of snap.docs) {
@@ -189,9 +198,11 @@ export function createFirestoreChatLoggerFromDb(db, config, { log = console.log 
         if (item.contactKey !== contactKey) continue;
         if (accountId && item.accountId !== accountId) continue;
         matched.push(item);
-        if (matched.length >= limit) break;
       }
-      return matched.reverse();
+      matched.sort((a, b) =>
+        String(a.createdAtIso || '').localeCompare(String(b.createdAtIso || ''))
+      );
+      return matched.slice(-limit);
     },
   };
 }

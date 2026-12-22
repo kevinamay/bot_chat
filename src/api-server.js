@@ -72,13 +72,12 @@ async function readJsonBody(req) {
   });
 }
 
-function extractBearerToken(req, urlObj) {
+function extractBearerToken(req) {
   const auth = req.headers.authorization || '';
   if (auth.startsWith('Bearer ')) {
     return auth.slice(7).trim();
   }
-  const queryToken = urlObj.searchParams.get('token');
-  return queryToken ? queryToken.trim() : '';
+  return '';
 }
 
 function requireSuperAdmin(user) {
@@ -103,8 +102,8 @@ export function createApiServer({
   const allowedOrigins = parseAllowedOrigins(config.apiCorsOrigin);
   const routeHandlers = [handleAdminRoutes, handleInboxRoutes, handleBotRoutes];
 
-  async function requireAuth(req, urlObj) {
-    const token = extractBearerToken(req, urlObj);
+  async function requireAuth(req) {
+    const token = extractBearerToken(req);
     const payload = verifySessionToken(token, sessionSecret);
     if (!payload) {
       throw new UnauthorizedError('Sesi login tidak valid atau telah berakhir.');
@@ -151,7 +150,7 @@ export function createApiServer({
       }
 
       // --- Authenticated domain routes ---
-      const currentUser = await requireAuth(req, urlObj);
+      const currentUser = await requireAuth(req);
       const ctx = {
         req,
         res,

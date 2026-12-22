@@ -312,6 +312,11 @@ export function createWaAccountManager({
         if (fs.existsSync(paths.authDir)) {
           fs.rmSync(paths.authDir, { recursive: true, force: true });
         }
+        // Bersihkan state harian & thread lama akun ini agar tidak tercampur dengan nomor WA pengganti
+        stateStore.clearAllContacts(new Date());
+        if (inboxStore?.clearAccountThreads) {
+          await inboxStore.clearAccountThreads(status.id);
+        }
       } finally {
         isSwitching = false;
       }
@@ -502,6 +507,10 @@ export function createWaAccountManager({
     const session = sessions.get(accountId);
     if (!session) throw new NotFoundError(`Akun WhatsApp "${accountId}" tidak ditemukan.`);
     await session.destroy({ wipeAuth: true });
+    session.stateStore.clearAllContacts(new Date());
+    if (inboxStore?.clearAccountThreads) {
+      await inboxStore.clearAccountThreads(accountId);
+    }
     sessions.delete(accountId);
 
     const accounts = loadRegistry().filter((a) => a.id !== accountId);

@@ -33,6 +33,9 @@ export async function handleAdminRoutes(ctx) {
     if (req.method === 'PATCH') {
       const body = await readJsonBody(req);
       const updated = await adminStore.updateAdmin(targetId, body);
+      if (updated.active === false && ctx.inboxStore?.releaseAllForAdmin) {
+        await ctx.inboxStore.releaseAllForAdmin(targetId);
+      }
       log(`[API] ${currentUser.username} memperbarui akun admin "${updated.username}".`);
       sendJson(res, 200, { admin: updated });
       return true;
@@ -40,6 +43,9 @@ export async function handleAdminRoutes(ctx) {
 
     if (req.method === 'DELETE') {
       await adminStore.deleteAdmin(targetId, currentUser.id);
+      if (ctx.inboxStore?.releaseAllForAdmin) {
+        await ctx.inboxStore.releaseAllForAdmin(targetId);
+      }
       log(`[API] ${currentUser.username} menghapus akun admin id=${targetId}.`);
       sendJson(res, 200, { ok: true });
       return true;

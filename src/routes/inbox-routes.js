@@ -29,13 +29,14 @@ export async function handleInboxRoutes(ctx) {
     const assignedFilter = urlObj.searchParams.get('assignedTo') || '';
     const searchFilter = urlObj.searchParams.get('search') || '';
 
-    const [threads, allAdmins] = await Promise.all([
+    const [threads, allThreads, allAdmins] = await Promise.all([
       inboxStore.listThreads({
         status: statusFilter,
         accountId: accountFilter,
         assignedToId: assignedFilter === 'me' ? currentUser.id : assignedFilter,
         search: searchFilter,
       }),
+      inboxStore.listThreads({ accountId: accountFilter }),
       adminStore.listAdmins(),
     ]);
     const activeAdmins = allAdmins
@@ -43,7 +44,7 @@ export async function handleInboxRoutes(ctx) {
       .map((a) => ({ id: a.id, username: a.username, name: a.name, role: a.role }));
     const accounts =
       typeof botController.listAccounts === 'function' ? botController.listAccounts() : [];
-    sendJson(res, 200, { threads, activeAdmins, accounts });
+    sendJson(res, 200, { threads, totalCount: allThreads.length, activeAdmins, accounts });
     return true;
   }
 
@@ -121,15 +122,27 @@ export async function handleInboxRoutes(ctx) {
       if (!text) throw new BadRequestError('Pesan balasan tidak boleh kosong.');
 
       // Cek & kunci atomik: jika dikunci admin lain -> lempar 409 LockConflictError
-      const lockedThread = await inboxStore.assertAndLockForReply(threadId, currentUser);
-      const sent = await botController.sendDashboardAdminReply(lockedThread.accountId, {
-        contactKey: lockedThread.contactKey,
-        replyJid: lockedThread.replyJid,
-        phoneNumber: lockedThread.phoneNumber,
-        displayName: lockedThread.displayName,
-        text,
-        actingUser: currentUser,
-      });
+      const { thread: lockedThread, wasNewlyClaimed } = await inboxStore.assertAndLockForReply(
+        threadId,
+        currentUser
+      );
+      let sent;
+      try {
+        sent = await botController.sendDashboardAdminReply(lockedThread.accountId, {
+          contactKey: lockedThread.contactKey,
+          replyJid: lockedThread.replyJid,
+          phoneNumber: lockedThread.phoneNumber,
+          displayName: lockedThread.displayName,
+          text,
+          actingUser: currentUser,
+        });
+      } catch (sendErr) {
+        // Rollback kunci bila baru diklaim pada request ini tetapi pengiriman WA gagal
+        if (wasNewlyClaimed) {
+          await inboxStore.releaseThread(threadId, currentUser).catch(() => {});
+        }
+        throw sendErr;
+      }
       const updatedThread = await inboxStore.getThread(threadId);
       sendJson(res, 200, { ok: true, sent, thread: updatedThread || lockedThread });
       return true;
