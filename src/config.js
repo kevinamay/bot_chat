@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadMenuConfig } from './menu.js';
 import { loadCatalog } from './catalog.js';
+import { DEFAULT_BOOTSTRAP_ADMIN } from './constants.js';
 
 dotenv.config();
 
@@ -91,8 +92,8 @@ export function loadConfig(env = process.env) {
   const firebaseAdminCollection = (env.FIREBASE_ADMIN_COLLECTION || 'admin_users').trim();
   const firebaseThreadsCollection = (env.FIREBASE_THREADS_COLLECTION || 'wa_chat_threads').trim();
   const adminSessionSecret = (env.ADMIN_SESSION_SECRET || '').trim();
-  const bootstrapAdminUsername = (env.ADMIN_USERNAME || 'superadmin').trim();
-  const bootstrapAdminPassword = (env.ADMIN_PASSWORD || 'AsiaPlastik2026!').trim();
+  const bootstrapAdminUsername = (env.ADMIN_USERNAME || DEFAULT_BOOTSTRAP_ADMIN.USERNAME).trim();
+  const bootstrapAdminPassword = (env.ADMIN_PASSWORD || DEFAULT_BOOTSTRAP_ADMIN.PASSWORD).trim();
 
   return {
     rootDir: ROOT_DIR,

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DEFAULT_BOOTSTRAP_ADMIN } from './constants.js';
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const VALID_ROLES = new Set(['super_admin', 'admin']);
@@ -104,8 +105,8 @@ export function createAdminStore({
   db = null,
   collectionName = 'admin_users',
   fallbackFile = '',
-  bootstrapUsername = 'superadmin',
-  bootstrapPassword = '',
+  bootstrapUsername = DEFAULT_BOOTSTRAP_ADMIN.USERNAME,
+  bootstrapPassword = DEFAULT_BOOTSTRAP_ADMIN.PASSWORD,
   log = console.log,
 } = {}) {
   function readLocalUsers() {
@@ -164,8 +165,8 @@ export function createAdminStore({
     const existing = await getAllRaw();
     if (existing.length > 0) return null;
 
-    const username = normalizeUsername(bootstrapUsername) || 'superadmin';
-    const password = String(bootstrapPassword || 'AsiaPlastik2026!');
+    const username = normalizeUsername(bootstrapUsername) || DEFAULT_BOOTSTRAP_ADMIN.USERNAME;
+    const password = String(bootstrapPassword || DEFAULT_BOOTSTRAP_ADMIN.PASSWORD);
     const nowIso = new Date().toISOString();
     const user = {
       id: crypto.randomUUID(),

@@ -455,6 +455,13 @@ export function createMessageHandler({
 
     if (payloads.needsSeparateHomeButton && config.menu) {
       await sleepFn(300);
+      // Prioritas mutlak admin_paused: batalkan bubble tombol jika admin keburu membalas selama jeda 300ms
+      if (!isSelf && isAdminPaused(ctx.contact.contactKey)) {
+        return {
+          nextStage: match.option.entersStage || MENU_STAGE.MAIN,
+          label: match.option.text,
+        };
+      }
       const homePayloads = buildReturnHomeButtonPayload(config.menu);
       const homeSent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, homePayloads, {
         contextLabel: `after_${match.option.id}`,

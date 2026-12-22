@@ -33,6 +33,7 @@ export function createWaAccountManager({
   inboxStore,
   log,
   sendSelfTestOnConnect = false,
+  createSocketFn = null,
 }) {
   const registryFile = path.join(config.rootDir, 'data', 'wa-accounts.json');
   const multiAuthRoot = path.join(config.rootDir, 'auth_info_accounts');
@@ -178,20 +179,25 @@ export function createWaAccountManager({
       }
 
       status.state = 'connecting';
-      const { state, saveCreds } = await useMultiFileAuthState(paths.authDir);
-      const { version } = await fetchLatestBaileysVersion();
+      let sock;
+      if (typeof createSocketFn === 'function') {
+        sock = await createSocketFn({ account: accountMeta, paths });
+      } else {
+        const { state, saveCreds } = await useMultiFileAuthState(paths.authDir);
+        const { version } = await fetchLatestBaileysVersion();
 
-      const sock = makeWASocket({
-        version,
-        auth: state,
-        logger: pino({ level: 'silent' }),
-        browser: Browsers.windows('Desktop'),
-        markOnlineOnConnect: false,
-        syncFullHistory: false,
-      });
+        sock = makeWASocket({
+          version,
+          auth: state,
+          logger: pino({ level: 'silent' }),
+          browser: Browsers.windows('Desktop'),
+          markOnlineOnConnect: false,
+          syncFullHistory: false,
+        });
+        sock.ev.on('creds.update', saveCreds);
+      }
 
       activeSocket = sock;
-      sock.ev.on('creds.update', saveCreds);
 
       sock.ev.on('connection.update', async (update) => {
         if (sock !== activeSocket) return;

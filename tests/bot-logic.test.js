@@ -8,11 +8,15 @@ import { loadConfig, serializeBotSettings, updateBotSettings } from '../src/conf
 import { getReplyForNow, isWithinWorkHours } from '../src/schedule.js';
 import { DailyStateStore } from '../src/state.js';
 import { createMessageHandler } from '../src/message-handler.js';
-import { createFirebaseChatLogger } from '../src/firebase-logger.js';
+import {
+  createFirebaseChatLogger,
+  createFirestoreChatLoggerFromDb,
+} from '../src/firebase-logger.js';
 import { createAdminStore } from '../src/admin-auth.js';
 import { createInboxStore, makeThreadId } from '../src/inbox-store.js';
+import { createWaAccountManager } from '../src/wa-manager.js';
 import { createApiServer, formatLogsAsCsv } from '../src/api-server.js';
-import { CONTACT_STATUS, MENU_STAGE } from '../src/constants.js';
+import { CONTACT_STATUS, MENU_OPTION_ID, MENU_STAGE } from '../src/constants.js';
 import {
   extractContactInfo,
   isPrivateChatJid,
@@ -1364,5 +1368,319 @@ test('Shared Live Inbox & Multi-WA: kunci otomatis saat Admin B balas -> Admin A
   } finally {
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('src/wa-manager.js: registry multi-WA, batas 10 akun, proteksi hapus default, dan sendDashboardAdminReply + admin_paused', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-manager-test-'));
+
+  try {
+    const cfg = {
+      ...loadConfig({ MENU_ENABLED: 'false' }),
+      rootDir: tmpDir,
+      authDir: path.join(tmpDir, 'auth_info'),
+      stateFile: path.join(tmpDir, 'data', 'daily-state.json'),
+      qrImagePath: path.join(tmpDir, 'qr.png'),
+    };
+
+    const logged = [];
+    const mockChatLogger = {
+      enabled: true,
+      async logChat(entry) {
+        logged.push(entry);
+      },
+    };
+    const inboxStore = createInboxStore({
+      db: null,
+      fallbackFile: path.join(tmpDir, 'data', 'threads.json'),
+      log: () => {},
+    });
+
+    const socketsByAccount = new Map();
+    const sentByAccount = new Map();
+
+    function createFakeSocket({ account }) {
+      const listeners = new Map();
+      const sent = [];
+      sentByAccount.set(account.id, sent);
+      const sock = {
+        user: { id: `62810000000${socketsByAccount.size}@s.whatsapp.net`, name: account.label },
+        ev: {
+          on(event, fn) {
+            listeners.set(event, fn);
+          },
+        },
+        async sendMessage(jid, content) {
+          const id = `WA-${account.id}-${sent.length + 1}`;
+          sent.push({ id, jid, content });
+          return { key: { id } };
+        },
+        async logout() {},
+        end() {},
+        emitOpen() {
+          const fn = listeners.get('connection.update');
+          if (fn) return fn({ connection: 'open' });
+        },
+      };
+      socketsByAccount.set(account.id, sock);
+      return sock;
+    }
+
+    const manager = createWaAccountManager({
+      config: cfg,
+      chatLogger: mockChatLogger,
+      inboxStore,
+      log: () => {},
+      createSocketFn: createFakeSocket,
+    });
+
+    await manager.startAll();
+    assert.equal(manager.listAccounts().length, 1);
+    assert.equal(manager.listAccounts()[0].id, 'default');
+
+    // Proteksi hapus akun 'default'
+    await assert.rejects(() => manager.removeAccount('default'), /tidak bisa dihapus/i);
+
+    // Tambah akun hingga batas maksimal 10 akun (1 default + 9 tambahan)
+    const addedIds = [];
+    for (let i = 2; i <= 10; i++) {
+      const acc = await manager.addAccount(`WA Sales ${i}`);
+      addedIds.push(acc.id);
+    }
+    assert.equal(manager.listAccounts().length, 10);
+
+    // Akun ke-11 harus ditolak
+    await assert.rejects(() => manager.addAccount('WA Ke-11'), /Maksimal 10 nomor/i);
+
+    // Hapus salah satu akun tambahan -> berhasil
+    await manager.removeAccount(addedIds[addedIds.length - 1]);
+    assert.equal(manager.listAccounts().length, 9);
+
+    // Kirim balasan sebelum socket terhubung -> harus error
+    const targetAccId = addedIds[0];
+    const customerJid = '6281555556666@s.whatsapp.net';
+    await assert.rejects(
+      () =>
+        manager.sendDashboardAdminReply(targetAccId, {
+          contactKey: customerJid,
+          replyJid: customerJid,
+          phoneNumber: '6281555556666',
+          displayName: 'Pak Dedi',
+          text: 'Tes belum connect',
+          actingUser: { id: 'adm-1', username: 'cs_rani', name: 'Rani' },
+        }),
+      /tidak terhubung/i
+    );
+
+    // Simulasi koneksi terbuka untuk targetAccId -> sendDashboardAdminReply harus sukses + admin_paused + log + inbox
+    await socketsByAccount.get(targetAccId).emitOpen();
+    const sentRes = await manager.sendDashboardAdminReply(targetAccId, {
+      contactKey: customerJid,
+      replyJid: customerJid,
+      phoneNumber: '6281555556666',
+      displayName: 'Pak Dedi',
+      text: 'Halo Pak Dedi, pesanan sedang diproses.',
+      actingUser: { id: 'adm-1', username: 'cs_rani', name: 'Rani' },
+    });
+    assert.match(sentRes.waMessageId, new RegExp(`^WA-${targetAccId}-1$`));
+    assert.equal(sentByAccount.get(targetAccId).length, 1);
+
+    // Pastikan status kontak di akun tersebut otomatis menjadi admin_paused
+    const contacts = manager.listAllContacts();
+    const pausedContact = contacts.find(
+      (c) => c.accountId === targetAccId && c.contactKey === customerJid
+    );
+    assert.equal(pausedContact?.status, CONTACT_STATUS.ADMIN_PAUSED);
+
+    // Pastikan tercatat di chatLogger & inboxStore
+    assert.equal(logged.length, 1);
+    assert.equal(logged[0].meta.adminUsername, 'cs_rani');
+    const thread = await inboxStore.getThread(makeThreadId(targetAccId, customerJid));
+    assert.equal(thread?.lastMessageRole, 'admin');
+
+    await manager.shutdownAll();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('src/firebase-logger.js (queryChatLogs & queryThreadMessages) dan prioritas admin_paused saat jeda 300ms bubble terpisah', async () => {
+  // 1) Uji queryChatLogs & queryThreadMessages dengan mock Firestore db (100% offline)
+  const storedDocs = [
+    {
+      id: 'd1',
+      data: {
+        contactKey: '6281777778888@s.whatsapp.net',
+        phoneNumber: '6281777778888',
+        displayName: 'Siti',
+        direction: 'incoming',
+        senderRole: 'customer',
+        messageType: 'text',
+        eventType: 'customer_message',
+        text: 'Halo Asia Plastik',
+        waMessageId: 'M1',
+        dateKey: '2026-12-22',
+        createdAtIso: '2026-12-22T02:00:00.000Z',
+        meta: { accountId: 'default', accountLabel: 'WA Utama' },
+      },
+    },
+    {
+      id: 'd2',
+      data: {
+        contactKey: '6281777778888@s.whatsapp.net',
+        phoneNumber: '6281777778888',
+        displayName: 'Siti',
+        direction: 'outgoing',
+        senderRole: 'bot',
+        messageType: 'interactive',
+        eventType: 'menu_reply',
+        text: 'Siap Kak, silakan isi form penawaran...',
+        waMessageId: 'M2',
+        dateKey: '2026-12-22',
+        createdAtIso: '2026-12-22T02:02:00.000Z',
+        meta: { accountId: 'default', optionId: MENU_OPTION_ID.RFQ, label: 'Minta Penawaran (RFQ)' },
+      },
+    },
+    {
+      id: 'd3',
+      data: {
+        contactKey: '6281777778888@s.whatsapp.net',
+        phoneNumber: '6281777778888',
+        displayName: 'Siti',
+        direction: 'incoming',
+        senderRole: 'customer',
+        messageType: 'text',
+        eventType: 'customer_message',
+        text: '- Nama & Nama Perusahaan: Siti / PT Jaya\n- Email: siti@jaya.co.id',
+        waMessageId: 'M3',
+        dateKey: '2026-12-22',
+        createdAtIso: '2026-12-22T02:03:00.000Z',
+        meta: { accountId: 'default', accountLabel: 'WA Utama' },
+      },
+    },
+    {
+      id: 'd4',
+      data: {
+        contactKey: '6281777778888@s.whatsapp.net',
+        phoneNumber: '6281777778888',
+        displayName: 'Siti',
+        direction: 'incoming',
+        senderRole: 'customer',
+        messageType: 'text',
+        eventType: 'customer_message',
+        text: 'Chat di jalur kedua',
+        waMessageId: 'M4',
+        dateKey: '2026-12-21',
+        createdAtIso: '2026-12-21T09:00:00.000Z',
+        meta: { accountId: 'wa_sales2', accountLabel: 'WA Sales 2' },
+      },
+    },
+  ];
+
+  const mockDb = {
+    collection() {
+      return {
+        async add(doc) {
+          storedDocs.push({ id: `d${storedDocs.length + 1}`, data: doc });
+        },
+        orderBy() {
+          return {
+            limit(n) {
+              return {
+                async get() {
+                  const sortedDesc = [...storedDocs]
+                    .sort((a, b) =>
+                      String(b.data.createdAtIso || '').localeCompare(String(a.data.createdAtIso || ''))
+                    )
+                    .slice(0, n);
+                  return {
+                    docs: sortedDesc.map((entry) => ({
+                      id: entry.id,
+                      data: () => entry.data,
+                    })),
+                  };
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  const fsLogger = createFirestoreChatLoggerFromDb(mockDb, loadConfig({}), { log: () => {} });
+
+  // Filter rfq_only dan stats.rfq harus konsisten (cocokkan optionId MENU_OPTION_ID.RFQ + isRfqFormSubmission)
+  const rfqOnly = await fsLogger.queryChatLogs({ eventType: 'rfq_only' });
+  assert.equal(rfqOnly.logs.length, 2);
+  assert.equal(rfqOnly.stats.rfq, 2);
+
+  // Filter tanggal + search
+  const byDate = await fsLogger.queryChatLogs({ dateKey: '2026-12-21', search: 'jalur kedua' });
+  assert.equal(byDate.logs.length, 1);
+  assert.equal(byDate.logs[0].id, 'd4');
+
+  // queryThreadMessages mengembalikan urutan kronologis (lama -> baru) & terisolasi per accountId
+  const defaultMsgs = await fsLogger.queryThreadMessages('6281777778888@s.whatsapp.net', 'default');
+  assert.deepEqual(
+    defaultMsgs.map((m) => m.id),
+    ['d1', 'd2', 'd3']
+  );
+  const sales2Msgs = await fsLogger.queryThreadMessages('6281777778888@s.whatsapp.net', 'wa_sales2');
+  assert.deepEqual(
+    sales2Msgs.map((m) => m.id),
+    ['d4']
+  );
+
+  // 2) Prioritas mutlak admin_paused saat jeda 300ms sebelum bubble Menu Utama terpisah (needsSeparateHomeButton)
+  let simulateAdminReplyOn300ms = false;
+  let raceHandler;
+  const raceJid = '6281666667777@s.whatsapp.net';
+
+  const harness = createMenuTestHarness(
+    {},
+    {
+      sleepFn: async (ms) => {
+        if (simulateAdminReplyOn300ms && ms === 300) {
+          simulateAdminReplyOn300ms = false;
+          await raceHandler(harness.mockSock, {
+            key: { id: 'ADM-300MS', remoteJid: raceJid, fromMe: true },
+            messageTimestamp: harness.fixedTs,
+            message: { conversation: 'Halo kak, admin sudah ambil alih ya!' },
+          });
+        }
+      },
+    }
+  );
+  raceHandler = harness.handler;
+
+  try {
+    // Tahap 1 -> Tahap 2 (menu)
+    await harness.handler(harness.mockSock, {
+      key: { id: 'R1', remoteJid: raceJid, fromMe: false },
+      pushName: 'Tania',
+      messageTimestamp: harness.fixedTs,
+      message: { conversation: 'Halo' },
+    });
+    await harness.scheduled[0].fn();
+
+    const sentBeforeRfq = harness.sentPayloads.length;
+    simulateAdminReplyOn300ms = true;
+    // Pelanggan pilih "3" (Minta Penawaran RFQ yang memiliki needsSeparateHomeButton + jeda 300ms)
+    await harness.handler(harness.mockSock, {
+      key: { id: 'R2', remoteJid: raceJid, fromMe: false },
+      pushName: 'Tania',
+      messageTimestamp: harness.fixedTs,
+      message: { conversation: '3' },
+    });
+
+    // Hanya bubble RFQ pertama yang terkirim; bubble Menu Utama kedua HARUS DIBATALKAN karena admin keburu membalas!
+    assert.equal(harness.sentPayloads.length, sentBeforeRfq + 1);
+    assert.equal(
+      harness.stateStore.getRecord(raceJid, harness.fixedNow)?.status,
+      CONTACT_STATUS.ADMIN_PAUSED
+    );
+  } finally {
+    harness.cleanup();
   }
 });

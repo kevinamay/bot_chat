@@ -47,7 +47,15 @@ Edit `.env` lalu restart bot (`Ctrl + C` lalu `npm start`):
 - `MAX_PHOTOS_PER_CATEGORY`: batas foto per kategori (default `0` = kirim semua foto; isi angka positif seperti `6` jika ingin membatasi).
 - `FIREBASE_ENABLED`: `true` untuk mengaktifkan pencatatan seluruh chat masuk & balasan bot/admin ke Firebase Cloud Firestore (default `false`).
 - `FIREBASE_SERVICE_ACCOUNT_PATH`: path file JSON kunci Firebase Admin SDK (default `./firebase-service-account.json`, sudah di-`.gitignore`).
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: alternatif opsional untuk mengisi langsung isi JSON Service Account lewat env var (berguna saat deploy di container/PaaS tanpa file fisik).
 - `FIREBASE_CHAT_COLLECTION`: nama collection Firestore untuk menyimpan log chat (default `wa_chat_logs`).
+- `FIREBASE_ADMIN_COLLECTION`: nama collection Firestore untuk menyimpan akun multi-admin Dashboard (default `admin_users`).
+- `FIREBASE_THREADS_COLLECTION`: nama collection Firestore untuk menyimpan antrean Shared Live Inbox & kunci chat antar-admin (default `wa_chat_threads`).
+- `API_ENABLED`: `true` untuk menjalankan REST API Admin Dashboard saat `npm start` (default `true`).
+- `API_HOST`, `API_PORT`: alamat bind & port REST API Admin Dashboard (default `127.0.0.1`, port `3001`).
+- `API_CORS_ORIGIN`: origin frontend yang diizinkan mengakses REST API (pisahkan dengan koma; default `http://localhost:5173`).
+- `ADMIN_SESSION_SECRET`: secret penandatanganan token sesi login (min. 16 karakter; jika kosong otomatis dibuat & disimpan di `data/.session-secret`).
+- `ADMIN_USERNAME`, `ADMIN_PASSWORD`: kredensial akun Super Admin awal yang otomatis dibuat jika belum ada akun admin (default `superadmin` / `AsiaPlastik2026!`).
 
 ### 2. Penyimpanan Log Chat ke Firebase Firestore (Opsional)
 1. Buka **Firebase Console** → **Project Settings** → **Service Accounts** → klik **Generate new private key** untuk mengunduh file JSON.

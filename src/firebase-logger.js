@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getZonedParts } from './schedule.js';
+import { MENU_OPTION_ID } from './constants.js';
+import { isRfqFormSubmission } from './menu.js';
 
 function loadServiceAccount(config, log) {
   if (config.firebaseServiceAccountJson) {
@@ -44,11 +46,170 @@ export function createNoopChatLogger() {
   };
 }
 
+function isRfqLogEntry(item) {
+  return (
+    item.eventType === 'rfq_confirmation' ||
+    item.meta?.optionId === MENU_OPTION_ID.RFQ ||
+    isRfqFormSubmission(item.text)
+  );
+}
+
+/**
+ * Membuat logger chat dari instance Firestore `db` yang sudah ada (dipakai oleh createFirebaseChatLogger dan unit test offline).
+ */
+export function createFirestoreChatLoggerFromDb(db, config, { log = console.log } = {}) {
+  const collectionName = config.firebaseChatCollection || 'wa_chat_logs';
+
+  return {
+    enabled: true,
+    db,
+    collectionName,
+    async logChat(entry) {
+      try {
+        const now = entry.timestamp instanceof Date ? entry.timestamp : new Date();
+        const { dateKey } = getZonedParts(now, config.timezone);
+        const doc = {
+          contactKey: entry.contactKey || '',
+          phoneNumber: entry.phoneNumber || '',
+          displayName: entry.displayName || '',
+          direction: entry.direction || 'incoming',
+          senderRole: entry.senderRole || 'customer',
+          messageType: entry.messageType || 'text',
+          eventType: entry.eventType || '',
+          text: String(entry.text || '').slice(0, 4000),
+          waMessageId: entry.waMessageId || '',
+          dateKey,
+          createdAt: FieldValue.serverTimestamp(),
+          createdAtIso: now.toISOString(),
+          ...(entry.meta ? { meta: entry.meta } : {}),
+        };
+
+        await db.collection(collectionName).add(doc);
+      } catch (err) {
+        log(`[FIREBASE] Gagal menyimpan log chat ke Firestore: ${err?.message || err}`);
+      }
+    },
+    async queryChatLogs({
+      limit = 200,
+      role = '',
+      direction = '',
+      eventType = '',
+      dateKey = '',
+      search = '',
+    } = {}) {
+      const cappedLimit = Math.min(Math.max(Number(limit) || 200, 1), 500);
+      const snap = await db
+        .collection(collectionName)
+        .orderBy('createdAt', 'desc')
+        .limit(cappedLimit)
+        .get();
+
+      const allDocs = snap.docs.map((doc) => {
+        const data = doc.data();
+        const createdAtIso =
+          data.createdAtIso ||
+          (typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : '');
+        return {
+          id: doc.id,
+          contactKey: data.contactKey || '',
+          phoneNumber: data.phoneNumber || '',
+          displayName: data.displayName || '',
+          direction: data.direction || '',
+          senderRole: data.senderRole || '',
+          messageType: data.messageType || '',
+          eventType: data.eventType || '',
+          text: data.text || '',
+          waMessageId: data.waMessageId || '',
+          dateKey: data.dateKey || '',
+          createdAtIso,
+          meta: data.meta || null,
+        };
+      });
+
+      const searchLower = String(search || '').trim().toLowerCase();
+      const filtered = allDocs.filter((item) => {
+        if (role && item.senderRole !== role) return false;
+        if (direction && item.direction !== direction) return false;
+        if (eventType === 'rfq_only') {
+          if (!isRfqLogEntry(item)) return false;
+        } else if (eventType && item.eventType !== eventType) {
+          return false;
+        }
+        if (dateKey && item.dateKey !== dateKey) return false;
+        if (searchLower) {
+          const haystack = `${item.phoneNumber} ${item.displayName} ${item.contactKey} ${item.text} ${item.eventType}`.toLowerCase();
+          if (!haystack.includes(searchLower)) return false;
+        }
+        return true;
+      });
+
+      const uniqueContacts = new Set(
+        filtered.map((i) => i.phoneNumber || i.contactKey).filter(Boolean)
+      );
+      const stats = {
+        total: filtered.length,
+        customer: filtered.filter((i) => i.senderRole === 'customer').length,
+        bot: filtered.filter((i) => i.senderRole === 'bot').length,
+        admin: filtered.filter((i) => i.senderRole === 'admin').length,
+        rfq: filtered.filter(isRfqLogEntry).length,
+        uniqueContacts: uniqueContacts.size,
+      };
+
+      return { logs: filtered, stats };
+    },
+    async queryThreadMessages(contactKey, accountId = '', limit = 100) {
+      if (!contactKey) return [];
+      const snap = await db
+        .collection(collectionName)
+        .orderBy('createdAt', 'desc')
+        .limit(400)
+        .get();
+
+      const matched = [];
+      for (const doc of snap.docs) {
+        const data = doc.data();
+        if (data.contactKey !== contactKey) continue;
+        const docAcct = data.meta?.accountId || 'default';
+        if (accountId && docAcct !== accountId) continue;
+        const createdAtIso =
+          data.createdAtIso ||
+          (typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : '');
+        matched.push({
+          id: doc.id,
+          accountId: docAcct,
+          accountLabel: data.meta?.accountLabel || 'WA Utama',
+          contactKey: data.contactKey || '',
+          phoneNumber: data.phoneNumber || '',
+          displayName: data.displayName || '',
+          direction: data.direction || '',
+          senderRole: data.senderRole || '',
+          messageType: data.messageType || '',
+          eventType: data.eventType || '',
+          text: data.text || '',
+          waMessageId: data.waMessageId || '',
+          createdAtIso,
+          meta: data.meta || null,
+        });
+        if (matched.length >= limit) break;
+      }
+      return matched.reverse();
+    },
+  };
+}
+
 /**
  * Membuat logger chat ke Firebase Cloud Firestore (non-blocking & fault-tolerant).
  * Setiap pesan masuk pelanggan, balasan bot, dan balasan manual admin dicatat ke collection Firestore.
  */
-export function createFirebaseChatLogger(config, { log = console.log } = {}) {
+export function createFirebaseChatLogger(config, { log = console.log, db: injectedDb = null } = {}) {
+  if (injectedDb) {
+    return createFirestoreChatLoggerFromDb(injectedDb, config, { log });
+  }
+
   if (!config.firebaseEnabled) {
     return createNoopChatLogger();
   }
@@ -72,153 +233,7 @@ export function createFirebaseChatLogger(config, { log = console.log } = {}) {
       `[FIREBASE] Terhubung ke project "${serviceAccount.project_id || 'default'}" (collection: ${collectionName}).`
     );
 
-    return {
-      enabled: true,
-      db,
-      collectionName,
-      async logChat(entry) {
-        try {
-          const now = entry.timestamp instanceof Date ? entry.timestamp : new Date();
-          const { dateKey } = getZonedParts(now, config.timezone);
-          const doc = {
-            contactKey: entry.contactKey || '',
-            phoneNumber: entry.phoneNumber || '',
-            displayName: entry.displayName || '',
-            direction: entry.direction || 'incoming',
-            senderRole: entry.senderRole || 'customer',
-            messageType: entry.messageType || 'text',
-            eventType: entry.eventType || '',
-            text: String(entry.text || '').slice(0, 4000),
-            waMessageId: entry.waMessageId || '',
-            dateKey,
-            createdAt: FieldValue.serverTimestamp(),
-            createdAtIso: now.toISOString(),
-            ...(entry.meta ? { meta: entry.meta } : {}),
-          };
-
-          await db.collection(collectionName).add(doc);
-        } catch (err) {
-          log(`[FIREBASE] Gagal menyimpan log chat ke Firestore: ${err?.message || err}`);
-        }
-      },
-      async queryChatLogs({
-        limit = 200,
-        role = '',
-        direction = '',
-        eventType = '',
-        dateKey = '',
-        search = '',
-      } = {}) {
-        const cappedLimit = Math.min(Math.max(Number(limit) || 200, 1), 500);
-        const snap = await db
-          .collection(collectionName)
-          .orderBy('createdAt', 'desc')
-          .limit(cappedLimit)
-          .get();
-
-        const allDocs = snap.docs.map((doc) => {
-          const data = doc.data();
-          const createdAtIso =
-            data.createdAtIso ||
-            (typeof data.createdAt?.toDate === 'function'
-              ? data.createdAt.toDate().toISOString()
-              : '');
-          return {
-            id: doc.id,
-            contactKey: data.contactKey || '',
-            phoneNumber: data.phoneNumber || '',
-            displayName: data.displayName || '',
-            direction: data.direction || '',
-            senderRole: data.senderRole || '',
-            messageType: data.messageType || '',
-            eventType: data.eventType || '',
-            text: data.text || '',
-            waMessageId: data.waMessageId || '',
-            dateKey: data.dateKey || '',
-            createdAtIso,
-            meta: data.meta || null,
-          };
-        });
-
-        const searchLower = String(search || '').trim().toLowerCase();
-        const filtered = allDocs.filter((item) => {
-          if (role && item.senderRole !== role) return false;
-          if (direction && item.direction !== direction) return false;
-          if (eventType === 'rfq_only') {
-            const isRfq =
-              item.eventType === 'rfq_confirmation' ||
-              item.meta?.optionId === 'menu_rfq' ||
-              /nama\s*&\s*nama\s*perusahaan\s*:/i.test(item.text);
-            if (!isRfq) return false;
-          } else if (eventType && item.eventType !== eventType) {
-            return false;
-          }
-          if (dateKey && item.dateKey !== dateKey) return false;
-          if (searchLower) {
-            const haystack = `${item.phoneNumber} ${item.displayName} ${item.contactKey} ${item.text} ${item.eventType}`.toLowerCase();
-            if (!haystack.includes(searchLower)) return false;
-          }
-          return true;
-        });
-
-        const uniqueContacts = new Set(
-          filtered.map((i) => i.phoneNumber || i.contactKey).filter(Boolean)
-        );
-        const stats = {
-          total: filtered.length,
-          customer: filtered.filter((i) => i.senderRole === 'customer').length,
-          bot: filtered.filter((i) => i.senderRole === 'bot').length,
-          admin: filtered.filter((i) => i.senderRole === 'admin').length,
-          rfq: filtered.filter(
-            (i) =>
-              i.eventType === 'rfq_confirmation' ||
-              /nama\s*&\s*nama\s*perusahaan\s*:/i.test(i.text)
-          ).length,
-          uniqueContacts: uniqueContacts.size,
-        };
-
-        return { logs: filtered, stats };
-      },
-      async queryThreadMessages(contactKey, accountId = '', limit = 100) {
-        if (!contactKey) return [];
-        const snap = await db
-          .collection(collectionName)
-          .orderBy('createdAt', 'desc')
-          .limit(400)
-          .get();
-
-        const matched = [];
-        for (const doc of snap.docs) {
-          const data = doc.data();
-          if (data.contactKey !== contactKey) continue;
-          const docAcct = data.meta?.accountId || 'default';
-          if (accountId && docAcct !== accountId) continue;
-          const createdAtIso =
-            data.createdAtIso ||
-            (typeof data.createdAt?.toDate === 'function'
-              ? data.createdAt.toDate().toISOString()
-              : '');
-          matched.push({
-            id: doc.id,
-            accountId: docAcct,
-            accountLabel: data.meta?.accountLabel || 'WA Utama',
-            contactKey: data.contactKey || '',
-            phoneNumber: data.phoneNumber || '',
-            displayName: data.displayName || '',
-            direction: data.direction || '',
-            senderRole: data.senderRole || '',
-            messageType: data.messageType || '',
-            eventType: data.eventType || '',
-            text: data.text || '',
-            waMessageId: data.waMessageId || '',
-            createdAtIso,
-            meta: data.meta || null,
-          });
-          if (matched.length >= limit) break;
-        }
-        return matched.reverse();
-      },
-    };
+    return createFirestoreChatLoggerFromDb(db, config, { log });
   } catch (err) {
     log(`[FIREBASE] Gagal inisialisasi Firebase Admin SDK: ${err?.message || err}`);
     return createNoopChatLogger();
