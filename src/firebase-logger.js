@@ -46,6 +46,32 @@ export function createNoopChatLogger() {
   };
 }
 
+function normalizeLogDoc(doc) {
+  const data = doc.data();
+  const createdAtIso =
+    data.createdAtIso ||
+    (typeof data.createdAt?.toDate === 'function'
+      ? data.createdAt.toDate().toISOString()
+      : '');
+  return {
+    id: doc.id,
+    accountId: data.meta?.accountId || 'default',
+    accountLabel: data.meta?.accountLabel || 'WA Utama',
+    contactKey: data.contactKey || '',
+    phoneNumber: data.phoneNumber || '',
+    displayName: data.displayName || '',
+    direction: data.direction || '',
+    senderRole: data.senderRole || '',
+    messageType: data.messageType || '',
+    eventType: data.eventType || '',
+    text: data.text || '',
+    waMessageId: data.waMessageId || '',
+    dateKey: data.dateKey || '',
+    createdAtIso,
+    meta: data.meta || null,
+  };
+}
+
 function isRfqLogEntry(item) {
   return (
     item.eventType === 'rfq_confirmation' ||
@@ -104,29 +130,7 @@ export function createFirestoreChatLoggerFromDb(db, config, { log = console.log 
         .limit(cappedLimit)
         .get();
 
-      const allDocs = snap.docs.map((doc) => {
-        const data = doc.data();
-        const createdAtIso =
-          data.createdAtIso ||
-          (typeof data.createdAt?.toDate === 'function'
-            ? data.createdAt.toDate().toISOString()
-            : '');
-        return {
-          id: doc.id,
-          contactKey: data.contactKey || '',
-          phoneNumber: data.phoneNumber || '',
-          displayName: data.displayName || '',
-          direction: data.direction || '',
-          senderRole: data.senderRole || '',
-          messageType: data.messageType || '',
-          eventType: data.eventType || '',
-          text: data.text || '',
-          waMessageId: data.waMessageId || '',
-          dateKey: data.dateKey || '',
-          createdAtIso,
-          meta: data.meta || null,
-        };
-      });
+      const allDocs = snap.docs.map(normalizeLogDoc);
 
       const searchLower = String(search || '').trim().toLowerCase();
       const filtered = allDocs.filter((item) => {
@@ -169,31 +173,10 @@ export function createFirestoreChatLoggerFromDb(db, config, { log = console.log 
 
       const matched = [];
       for (const doc of snap.docs) {
-        const data = doc.data();
-        if (data.contactKey !== contactKey) continue;
-        const docAcct = data.meta?.accountId || 'default';
-        if (accountId && docAcct !== accountId) continue;
-        const createdAtIso =
-          data.createdAtIso ||
-          (typeof data.createdAt?.toDate === 'function'
-            ? data.createdAt.toDate().toISOString()
-            : '');
-        matched.push({
-          id: doc.id,
-          accountId: docAcct,
-          accountLabel: data.meta?.accountLabel || 'WA Utama',
-          contactKey: data.contactKey || '',
-          phoneNumber: data.phoneNumber || '',
-          displayName: data.displayName || '',
-          direction: data.direction || '',
-          senderRole: data.senderRole || '',
-          messageType: data.messageType || '',
-          eventType: data.eventType || '',
-          text: data.text || '',
-          waMessageId: data.waMessageId || '',
-          createdAtIso,
-          meta: data.meta || null,
-        });
+        const item = normalizeLogDoc(doc);
+        if (item.contactKey !== contactKey) continue;
+        if (accountId && item.accountId !== accountId) continue;
+        matched.push(item);
         if (matched.length >= limit) break;
       }
       return matched.reverse();

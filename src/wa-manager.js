@@ -14,6 +14,8 @@ import QRCode from 'qrcode';
 import { DailyStateStore } from './state.js';
 import { normalizeJid } from './filter.js';
 import { createMessageHandler } from './message-handler.js';
+import { readJsonFile, writeJsonAtomic } from './file-utils.js';
+import { BadRequestError, NotFoundError } from './http-errors.js';
 
 function removeFileIfExists(filePath) {
   try {
@@ -41,15 +43,8 @@ export function createWaAccountManager({
   let isShuttingDown = false;
 
   function loadRegistry() {
-    let list = [];
-    if (fs.existsSync(registryFile)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
-        if (Array.isArray(parsed)) list = parsed;
-      } catch {
-        list = [];
-      }
-    }
+    const parsed = readJsonFile(registryFile, []);
+    const list = Array.isArray(parsed) ? parsed : [];
     if (!list.some((a) => a.id === 'default')) {
       list.unshift({
         id: 'default',
@@ -63,11 +58,7 @@ export function createWaAccountManager({
   }
 
   function saveRegistry(list) {
-    const dir = path.dirname(registryFile);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    const tmp = `${registryFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(list, null, 2), 'utf8');
-    fs.renameSync(tmp, registryFile);
+    writeJsonAtomic(registryFile, list);
   }
 
   function resolveAccountPaths(account) {
@@ -347,7 +338,7 @@ export function createWaAccountManager({
 
     async function sendDashboardAdminReply({ contactKey, replyJid, phoneNumber, displayName, text, actingUser }) {
       if (!activeSocket || status.state !== 'connected') {
-        throw new Error(`Nomor WhatsApp "${status.label}" sedang tidak terhubung.`);
+        throw new BadRequestError(`Nomor WhatsApp "${status.label}" sedang tidak terhubung.`);
       }
       const targetJid = replyJid || contactKey;
       const sent = await activeSocket.sendMessage(targetJid, { text });
@@ -471,11 +462,11 @@ export function createWaAccountManager({
   async function addAccount(rawLabel) {
     const label = String(rawLabel || '').trim().slice(0, 40);
     if (!label) {
-      throw new Error('Nama/label nomor WhatsApp wajib diisi (contoh: WA Sales 2).');
+      throw new BadRequestError('Nama/label nomor WhatsApp wajib diisi (contoh: WA Sales 2).');
     }
     const accounts = loadRegistry();
     if (accounts.length >= 10) {
-      throw new Error('Maksimal 10 nomor WhatsApp per instance server.');
+      throw new BadRequestError('Maksimal 10 nomor WhatsApp per instance server.');
     }
     const id = `wa_${crypto.randomBytes(4).toString('hex')}`;
     const meta = { id, label, isDefault: false, createdAt: new Date().toISOString() };
@@ -490,24 +481,26 @@ export function createWaAccountManager({
 
   async function switchAccount(accountId = 'default') {
     const session = sessions.get(accountId);
-    if (!session) throw new Error(`Akun WhatsApp "${accountId}" tidak ditemukan.`);
+    if (!session) throw new NotFoundError(`Akun WhatsApp "${accountId}" tidak ditemukan.`);
     await session.switchAccount();
     return { ...session.status };
   }
 
   async function reconnectAccount(accountId = 'default') {
     const session = sessions.get(accountId);
-    if (!session) throw new Error(`Akun WhatsApp "${accountId}" tidak ditemukan.`);
+    if (!session) throw new NotFoundError(`Akun WhatsApp "${accountId}" tidak ditemukan.`);
     await session.reconnect();
     return { ...session.status };
   }
 
   async function removeAccount(accountId) {
     if (accountId === 'default') {
-      throw new Error('Akun WA Utama tidak bisa dihapus. Gunakan tombol "Ganti Nomor WA" untuk mengganti nomornya.');
+      throw new BadRequestError(
+        'Akun WA Utama tidak bisa dihapus. Gunakan tombol "Ganti Nomor WA" untuk mengganti nomornya.'
+      );
     }
     const session = sessions.get(accountId);
-    if (!session) throw new Error(`Akun WhatsApp "${accountId}" tidak ditemukan.`);
+    if (!session) throw new NotFoundError(`Akun WhatsApp "${accountId}" tidak ditemukan.`);
     await session.destroy({ wipeAuth: true });
     sessions.delete(accountId);
 
@@ -555,7 +548,7 @@ export function createWaAccountManager({
   async function sendDashboardAdminReply(accountId, payload) {
     const session = sessions.get(accountId || 'default');
     if (!session) {
-      throw new Error(`Akun WhatsApp "${accountId}" tidak ditemukan.`);
+      throw new NotFoundError(`Akun WhatsApp "${accountId}" tidak ditemukan.`);
     }
     return await session.sendDashboardAdminReply(payload);
   }

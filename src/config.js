@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadMenuConfig } from './menu.js';
 import { loadCatalog } from './catalog.js';
 import { DEFAULT_BOOTSTRAP_ADMIN } from './constants.js';
+import { BadRequestError } from './http-errors.js';
 
 dotenv.config();
 
@@ -28,12 +29,12 @@ function parseTimeToMinutes(raw, fallback) {
   const value = (raw || fallback).trim();
   const match = /^(\d{1,2}):(\d{2})$/.exec(value);
   if (!match) {
-    throw new Error(`Format jam tidak valid: "${value}". Gunakan HH:MM, contoh 08:00.`);
+    throw new BadRequestError(`Format jam tidak valid: "${value}". Gunakan HH:MM, contoh 08:00.`);
   }
   const hours = Number.parseInt(match[1], 10);
   const minutes = Number.parseInt(match[2], 10);
   if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
-    throw new Error(`Jam di luar rentang 00:00-23:59: "${value}".`);
+    throw new BadRequestError(`Jam di luar rentang 00:00-23:59: "${value}".`);
   }
   return hours * 60 + minutes;
 }

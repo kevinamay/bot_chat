@@ -13,7 +13,12 @@ export function setStoredToken(token) {
   }
 }
 
-export async function apiRequest(path, { method = 'GET', body, token } = {}) {
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
+
+export async function apiRequest(
+  path,
+  { method = 'GET', body, token, timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS } = {}
+) {
   const activeToken = token ?? getStoredToken();
   const headers = {};
   if (activeToken) {
@@ -23,17 +28,28 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
     headers['Content-Type'] = 'application/json';
   }
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
   let res;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
     });
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error(
+        `Permintaan ke server bot melebihi batas waktu (${Math.round(timeoutMs / 1000)} detik).`
+      );
+    }
     throw new Error(
       `Tidak dapat terhubung ke server bot (${API_BASE}). Pastikan backend bot sedang berjalan ("npm start").`
     );
+  } finally {
+    clearTimeout(timer);
   }
 
   const data = await res.json().catch(() => ({}));

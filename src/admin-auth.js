@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_BOOTSTRAP_ADMIN } from './constants.js';
+import { readJsonFile, writeJsonAtomic } from './file-utils.js';
+import { BadRequestError, NotFoundError } from './http-errors.js';
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const VALID_ROLES = new Set(['super_admin', 'admin']);
@@ -110,22 +112,12 @@ export function createAdminStore({
   log = console.log,
 } = {}) {
   function readLocalUsers() {
-    if (!fallbackFile || !fs.existsSync(fallbackFile)) return [];
-    try {
-      const raw = JSON.parse(fs.readFileSync(fallbackFile, 'utf8'));
-      return Array.isArray(raw) ? raw : [];
-    } catch {
-      return [];
-    }
+    const raw = readJsonFile(fallbackFile, []);
+    return Array.isArray(raw) ? raw : [];
   }
 
   function writeLocalUsers(users) {
-    if (!fallbackFile) return;
-    const dir = path.dirname(fallbackFile);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    const tmp = `${fallbackFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(users, null, 2), 'utf8');
-    fs.renameSync(tmp, fallbackFile);
+    writeJsonAtomic(fallbackFile, users);
   }
 
   async function getAllRaw() {
@@ -216,18 +208,18 @@ export function createAdminStore({
   async function createAdmin({ username: rawUsername, name, password, role = 'admin' }) {
     const username = normalizeUsername(rawUsername);
     if (!username || username.length < 3) {
-      throw new Error('Username minimal 3 karakter (huruf/angka/titik/underscore).');
+      throw new BadRequestError('Username minimal 3 karakter (huruf/angka/titik/underscore).');
     }
     if (!password || String(password).length < 6) {
-      throw new Error('Password minimal 6 karakter.');
+      throw new BadRequestError('Password minimal 6 karakter.');
     }
     if (!VALID_ROLES.has(role)) {
-      throw new Error('Role harus "super_admin" atau "admin".');
+      throw new BadRequestError('Role harus "super_admin" atau "admin".');
     }
 
     const users = await getAllRaw();
     if (users.some((u) => u.username === username)) {
-      throw new Error(`Username "${username}" sudah terdaftar.`);
+      throw new BadRequestError(`Username "${username}" sudah terdaftar.`);
     }
 
     const nowIso = new Date().toISOString();
@@ -250,14 +242,14 @@ export function createAdminStore({
     const users = await getAllRaw();
     const found = users.find((u) => u.id === id);
     if (!found) {
-      throw new Error('Akun admin tidak ditemukan.');
+      throw new NotFoundError('Akun admin tidak ditemukan.');
     }
 
     const nextRole = patch.role !== undefined ? patch.role : found.role;
     const nextActive = patch.active !== undefined ? Boolean(patch.active) : found.active !== false;
 
     if (!VALID_ROLES.has(nextRole)) {
-      throw new Error('Role harus "super_admin" atau "admin".');
+      throw new BadRequestError('Role harus "super_admin" atau "admin".');
     }
 
     // Lindungi agar selalu ada minimal 1 Super Admin yang aktif
@@ -266,7 +258,7 @@ export function createAdminStore({
       return u.role === 'super_admin' && u.active !== false;
     });
     if (remainingActiveSupers.length === 0) {
-      throw new Error('Harus ada minimal 1 akun Super Admin yang aktif.');
+      throw new BadRequestError('Harus ada minimal 1 akun Super Admin yang aktif.');
     }
 
     if (patch.name !== undefined) {
@@ -277,7 +269,7 @@ export function createAdminStore({
 
     if (patch.password !== undefined && String(patch.password).length > 0) {
       if (String(patch.password).length < 6) {
-        throw new Error('Password baru minimal 6 karakter.');
+        throw new BadRequestError('Password baru minimal 6 karakter.');
       }
       found.passwordHash = hashPassword(patch.password);
     }
@@ -289,19 +281,19 @@ export function createAdminStore({
 
   async function deleteAdmin(id, actingUserId) {
     if (id === actingUserId) {
-      throw new Error('Tidak dapat menghapus akun yang sedang login.');
+      throw new BadRequestError('Tidak dapat menghapus akun yang sedang login.');
     }
     const users = await getAllRaw();
     const found = users.find((u) => u.id === id);
     if (!found) {
-      throw new Error('Akun admin tidak ditemukan.');
+      throw new NotFoundError('Akun admin tidak ditemukan.');
     }
 
     const remainingActiveSupers = users.filter(
       (u) => u.id !== id && u.role === 'super_admin' && u.active !== false
     );
     if (found.role === 'super_admin' && remainingActiveSupers.length === 0) {
-      throw new Error('Tidak dapat menghapus satu-satunya Super Admin aktif.');
+      throw new BadRequestError('Tidak dapat menghapus satu-satunya Super Admin aktif.');
     }
 
     await deleteUserRaw(id);

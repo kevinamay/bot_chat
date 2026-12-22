@@ -1,7 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { getZonedParts } from './schedule.js';
 import { CONTACT_STATUS, MENU_STAGE } from './constants.js';
+import { readJsonFile, writeJsonAtomic } from './file-utils.js';
 
 /**
  * Menyimpan status harian (per YYYY-MM-DD sesuai timezone) secara persisten di JSON.
@@ -19,28 +18,15 @@ export class DailyStateStore {
   }
 
   _load() {
-    try {
-      if (fs.existsSync(this.filePath)) {
-        const raw = fs.readFileSync(this.filePath, 'utf8');
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && parsed.contacts) {
-          return parsed;
-        }
-      }
-    } catch {
-      // File korup atau belum ada -> mulai bersih
+    const parsed = readJsonFile(this.filePath, null);
+    if (parsed && typeof parsed === 'object' && parsed.contacts) {
+      return parsed;
     }
     return { date: this._todayKey(), contacts: {} };
   }
 
   _save() {
-    const dir = path.dirname(this.filePath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    const tmpPath = `${this.filePath}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(this.data, null, 2), 'utf8');
-    fs.renameSync(tmpPath, this.filePath);
+    writeJsonAtomic(this.filePath, this.data);
   }
 
   _ensureToday(date = new Date()) {

@@ -1,25 +1,39 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { readJsonFile, writeJsonAtomic } from './file-utils.js';
+import {
+  BadRequestError,
+  ForbiddenError,
+  LockConflictError,
+  NotFoundError,
+} from './http-errors.js';
+
+export { ForbiddenError, LockConflictError };
 
 export function makeThreadId(accountId, contactKey) {
   return `${accountId || 'default'}__${contactKey}`;
 }
 
-export class LockConflictError extends Error {
-  constructor(message, assignedTo = null) {
-    super(message);
-    this.name = 'LockConflictError';
-    this.statusCode = 409;
-    this.assignedTo = assignedTo;
-  }
-}
-
-export class ForbiddenError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = 'ForbiddenError';
-    this.statusCode = 403;
-  }
+function buildNextThreadRecord(prev, incoming) {
+  return {
+    threadId: incoming.threadId,
+    accountId: incoming.accountId,
+    accountLabel: incoming.accountLabel || prev?.accountLabel || 'WA Utama',
+    contactKey: incoming.contactKey,
+    replyJid: incoming.replyJid || prev?.replyJid || incoming.contactKey,
+    phoneNumber: incoming.phoneNumber || prev?.phoneNumber || '',
+    displayName: incoming.displayName || prev?.displayName || '',
+    lastMessageText: incoming.preview || prev?.lastMessageText || '',
+    lastMessageAt: incoming.timestampIso,
+    lastMessageRole: incoming.senderRole,
+    unreadCount:
+      incoming.senderRole === 'customer'
+        ? (prev?.unreadCount || 0) + 1
+        : incoming.senderRole === 'admin'
+          ? 0
+          : prev?.unreadCount || 0,
+    lockStatus: prev?.assignedTo ? 'claimed' : 'open',
+    assignedTo: prev?.assignedTo || null,
+    updatedAt: incoming.timestampIso,
+  };
 }
 
 /**
@@ -37,22 +51,12 @@ export function createInboxStore({
   const localMessagesByThread = new Map();
 
   function readLocalThreads() {
-    if (!fallbackFile || !fs.existsSync(fallbackFile)) return {};
-    try {
-      const parsed = JSON.parse(fs.readFileSync(fallbackFile, 'utf8'));
-      return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch {
-      return {};
-    }
+    const parsed = readJsonFile(fallbackFile, {});
+    return parsed && typeof parsed === 'object' ? parsed : {};
   }
 
   function writeLocalThreads(mapObj) {
-    if (!fallbackFile) return;
-    const dir = path.dirname(fallbackFile);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    const tmp = `${fallbackFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(mapObj, null, 2), 'utf8');
-    fs.renameSync(tmp, fallbackFile);
+    writeJsonAtomic(fallbackFile, mapObj);
   }
 
   function appendLocalMessage(threadId, entry) {
@@ -98,6 +102,18 @@ export function createInboxStore({
     });
 
     const preview = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+    const incoming = {
+      threadId,
+      accountId,
+      accountLabel,
+      contactKey,
+      replyJid,
+      phoneNumber,
+      displayName,
+      preview,
+      timestampIso,
+      senderRole,
+    };
 
     try {
       if (db) {
@@ -105,55 +121,14 @@ export function createInboxStore({
         return await db.runTransaction(async (tx) => {
           const snap = await tx.get(ref);
           const prev = snap.exists ? snap.data() : null;
-          const next = {
-            threadId,
-            accountId,
-            accountLabel: accountLabel || prev?.accountLabel || 'WA Utama',
-            contactKey,
-            replyJid: replyJid || prev?.replyJid || contactKey,
-            phoneNumber: phoneNumber || prev?.phoneNumber || '',
-            displayName: displayName || prev?.displayName || '',
-            lastMessageText: preview || prev?.lastMessageText || '',
-            lastMessageAt: timestampIso,
-            lastMessageRole: senderRole,
-            unreadCount:
-              senderRole === 'customer'
-                ? (prev?.unreadCount || 0) + 1
-                : senderRole === 'admin'
-                  ? 0
-                  : prev?.unreadCount || 0,
-            lockStatus: prev?.assignedTo ? 'claimed' : 'open',
-            assignedTo: prev?.assignedTo || null,
-            updatedAt: timestampIso,
-          };
+          const next = buildNextThreadRecord(prev, incoming);
           tx.set(ref, next, { merge: true });
           return next;
         });
       }
 
       const mapObj = readLocalThreads();
-      const prev = mapObj[threadId] || null;
-      const next = {
-        threadId,
-        accountId,
-        accountLabel: accountLabel || prev?.accountLabel || 'WA Utama',
-        contactKey,
-        replyJid: replyJid || prev?.replyJid || contactKey,
-        phoneNumber: phoneNumber || prev?.phoneNumber || '',
-        displayName: displayName || prev?.displayName || '',
-        lastMessageText: preview || prev?.lastMessageText || '',
-        lastMessageAt: timestampIso,
-        lastMessageRole: senderRole,
-        unreadCount:
-          senderRole === 'customer'
-            ? (prev?.unreadCount || 0) + 1
-            : senderRole === 'admin'
-              ? 0
-              : prev?.unreadCount || 0,
-        lockStatus: prev?.assignedTo ? 'claimed' : 'open',
-        assignedTo: prev?.assignedTo || null,
-        updatedAt: timestampIso,
-      };
+      const next = buildNextThreadRecord(mapObj[threadId] || null, incoming);
       mapObj[threadId] = next;
       writeLocalThreads(mapObj);
       return next;
@@ -206,7 +181,7 @@ export function createInboxStore({
       return await db.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
         if (!snap.exists) {
-          throw new Error('Percakapan tidak ditemukan.');
+          throw new NotFoundError('Percakapan tidak ditemukan.');
         }
         const current = { threadId: snap.id, ...snap.data() };
         const updated = mutator(current);
@@ -218,7 +193,7 @@ export function createInboxStore({
     const mapObj = readLocalThreads();
     const current = mapObj[threadId];
     if (!current) {
-      throw new Error('Percakapan tidak ditemukan.');
+      throw new NotFoundError('Percakapan tidak ditemukan.');
     }
     const updated = mutator({ ...current });
     mapObj[threadId] = updated;
@@ -275,7 +250,7 @@ export function createInboxStore({
 
   async function transferThread(threadId, user, targetAdmin) {
     if (!targetAdmin?.id) {
-      throw new Error('Admin tujuan transfer tidak ditemukan.');
+      throw new BadRequestError('Admin tujuan transfer tidak ditemukan.');
     }
     return await mutateThreadAtomically(threadId, (current) => {
       const isOwner = !current.assignedTo || current.assignedTo.adminId === user.id;
