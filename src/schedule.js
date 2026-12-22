@@ -8,6 +8,62 @@ const WEEKDAY_MAP = {
   Sat: 6,
 };
 
+const DAY_NAMES_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const WEEK_ORDER_MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
+
+function timezoneShortLabel(timeZone) {
+  if (timeZone === 'Asia/Jakarta') return 'WIB';
+  if (timeZone === 'Asia/Makassar') return 'WITA';
+  if (timeZone === 'Asia/Jayapura') return 'WIT';
+  return timeZone || 'WIB';
+}
+
+function formatDaySetId(daySet) {
+  const ordered = WEEK_ORDER_MON_FIRST.filter((d) => daySet.has(d));
+  if (ordered.length === 0) return '-';
+  if (ordered.length === 7) return 'Setiap Hari';
+
+  // Cek apakah hari-hari yang dipilih berurutan dalam urutan Senin..Minggu
+  const firstIdx = WEEK_ORDER_MON_FIRST.indexOf(ordered[0]);
+  const isContiguous = ordered.every(
+    (d, i) => WEEK_ORDER_MON_FIRST[firstIdx + i] === d
+  );
+  if (isContiguous && ordered.length >= 2) {
+    return `${DAY_NAMES_ID[ordered[0]]}–${DAY_NAMES_ID[ordered[ordered.length - 1]]}`;
+  }
+  return ordered.map((d) => DAY_NAMES_ID[d]).join(', ');
+}
+
+/**
+ * Memformat jadwal operasional bot dari config menjadi teks Bahasa Indonesia yang konsisten
+ * (mis. "Senin–Sabtu, 08.00–16.30 WIB") agar menu.json otomatis sinkron saat jadwal diubah dari Dashboard.
+ */
+export function formatWorkSchedule(config) {
+  const workDaysSet = config?.workDays instanceof Set ? config.workDays : new Set([1, 2, 3, 4, 5, 6]);
+  const workDaysLabel = formatDaySetId(workDaysSet);
+  const workDaysSpaced = workDaysLabel.replace('–', ' – ');
+  const startDot = String(config?.workStart || '08:00').replace(':', '.');
+  const endDot = String(config?.workEnd || '16:30').replace(':', '.');
+  const tz = timezoneShortLabel(config?.timezone);
+  const workHoursLabel = `${startDot}–${endDot} ${tz}`;
+  const workHoursSpaced = `${startDot} – ${endDot} ${tz}`;
+
+  const closedDays = WEEK_ORDER_MON_FIRST.filter((d) => !workDaysSet.has(d));
+  const closedDaysLine =
+    closedDays.length > 0
+      ? `${closedDays.map((d) => DAY_NAMES_ID[d]).join(', ')} / Tanggal Merah: Tutup`
+      : 'Tanggal Merah: Tutup';
+
+  return {
+    workDaysLabel,
+    workDaysSpaced,
+    workHoursLabel,
+    workHoursSpaced,
+    fullSchedule: `${workDaysLabel}, ${workHoursLabel}`,
+    closedDaysLine,
+  };
+}
+
 /**
  * Mengambil komponen tanggal & waktu sesuai timezone (misal Asia/Jakarta)
  * agar selalu konsisten baik di laptop Windows maupun VPS UTC.

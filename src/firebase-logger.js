@@ -57,6 +57,8 @@ function normalizeLogDoc(doc) {
     id: doc.id,
     accountId: data.meta?.accountId || 'default',
     accountLabel: data.meta?.accountLabel || 'WA Utama',
+    adminName: data.meta?.adminName || '',
+    adminUsername: data.meta?.adminUsername || '',
     contactKey: data.contactKey || '',
     phoneNumber: data.phoneNumber || '',
     displayName: data.displayName || '',
@@ -121,6 +123,8 @@ export function createFirestoreChatLoggerFromDb(db, config, { log = console.log 
       direction = '',
       eventType = '',
       dateKey = '',
+      accountId = '',
+      adminUsername = '',
       search = '',
     } = {}) {
       const cappedLimit = Math.min(Math.max(Number(limit) || 200, 1), 500);
@@ -133,9 +137,17 @@ export function createFirestoreChatLoggerFromDb(db, config, { log = console.log 
       const allDocs = snap.docs.map(normalizeLogDoc);
 
       const searchLower = String(search || '').trim().toLowerCase();
+      const adminFilterLower = String(adminUsername || '').trim().toLowerCase();
       const filtered = allDocs.filter((item) => {
         if (role && item.senderRole !== role) return false;
         if (direction && item.direction !== direction) return false;
+        if (accountId && item.accountId !== accountId) return false;
+        if (adminFilterLower) {
+          const matchedAdmin =
+            item.adminUsername.toLowerCase() === adminFilterLower ||
+            item.adminName.toLowerCase().includes(adminFilterLower);
+          if (!matchedAdmin) return false;
+        }
         if (eventType === 'rfq_only') {
           if (!isRfqLogEntry(item)) return false;
         } else if (eventType && item.eventType !== eventType) {
@@ -143,7 +155,7 @@ export function createFirestoreChatLoggerFromDb(db, config, { log = console.log 
         }
         if (dateKey && item.dateKey !== dateKey) return false;
         if (searchLower) {
-          const haystack = `${item.phoneNumber} ${item.displayName} ${item.contactKey} ${item.text} ${item.eventType}`.toLowerCase();
+          const haystack = `${item.phoneNumber} ${item.displayName} ${item.contactKey} ${item.accountLabel} ${item.adminName} ${item.adminUsername} ${item.text} ${item.eventType}`.toLowerCase();
           if (!haystack.includes(searchLower)) return false;
         }
         return true;

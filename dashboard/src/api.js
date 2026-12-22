@@ -61,15 +61,28 @@ export async function apiRequest(
   return data;
 }
 
-export function buildCsvExportUrl(filters = {}) {
+function buildLogFilterParams(filters = {}, { includeToken = false } = {}) {
   const params = new URLSearchParams();
+  if (filters.limit) params.set('limit', String(filters.limit));
   if (filters.role) params.set('role', filters.role);
   if (filters.eventType) params.set('eventType', filters.eventType);
   if (filters.dateKey) params.set('dateKey', filters.dateKey);
+  if (filters.accountId) params.set('accountId', filters.accountId);
+  if (filters.adminUsername) params.set('adminUsername', filters.adminUsername);
   if (filters.search) params.set('search', filters.search);
-  const token = getStoredToken();
-  if (token) params.set('token', token);
-  return `${API_BASE}/api/logs/export.csv?${params.toString()}`;
+  if (includeToken) {
+    const token = getStoredToken();
+    if (token) params.set('token', token);
+  }
+  return params;
+}
+
+export function buildCsvExportUrl(filters = {}) {
+  return `${API_BASE}/api/logs/export.csv?${buildLogFilterParams(filters, { includeToken: true }).toString()}`;
+}
+
+export function buildXlsxExportUrl(filters = {}) {
+  return `${API_BASE}/api/logs/export.xlsx?${buildLogFilterParams(filters, { includeToken: true }).toString()}`;
 }
 
 export const api = {
@@ -118,12 +131,7 @@ export const api = {
   pauseContact: (contactKey, accountId = 'default') =>
     apiRequest('/api/contacts/pause', { method: 'POST', body: { contactKey, accountId } }),
   getLogs: (filters = {}) => {
-    const params = new URLSearchParams();
-    params.set('limit', String(filters.limit || 200));
-    if (filters.role) params.set('role', filters.role);
-    if (filters.eventType) params.set('eventType', filters.eventType);
-    if (filters.dateKey) params.set('dateKey', filters.dateKey);
-    if (filters.search) params.set('search', filters.search);
+    const params = buildLogFilterParams({ ...filters, limit: filters.limit || 250 });
     return apiRequest(`/api/logs?${params.toString()}`);
   },
   getSettings: () => apiRequest('/api/settings'),

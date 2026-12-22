@@ -165,6 +165,7 @@ export function createMessageHandler({
     const payloads = buildWelcomeMenuPayload(config.menu, {
       inWorkHours: ctx.reply.inWorkHours,
       displayName: ctx.displayName,
+      config,
     });
     const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
       contextLabel: ctx.reply.mode,
@@ -442,7 +443,7 @@ export function createMessageHandler({
       };
     }
 
-    const payloads = buildOptionReplyPayload(config.menu, match.option);
+    const payloads = buildOptionReplyPayload(config.menu, match.option, config);
     const sent = await sendWithFallback(ctx.sock, ctx.contact.replyJid, payloads, {
       contextLabel: match.option.id,
       log,

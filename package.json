@@ -11,6 +11,7 @@
   "dependencies": {
     "@whiskeysockets/baileys": "^7.2.1",
     "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
     "firebase-admin": "^14.7.0",
     "pino": "^9.6.0",
     "qrcode": "^1.5.4",

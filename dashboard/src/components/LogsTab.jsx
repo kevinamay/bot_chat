@@ -1,6 +1,14 @@
 import { useEffect, useState, useCallback } from 'react';
-import { MessageSquareText, Download, RefreshCw, Search, AlertCircle } from 'lucide-react';
-import { api, buildCsvExportUrl } from '../api.js';
+import {
+  MessageSquareText,
+  Download,
+  FileSpreadsheet,
+  RefreshCw,
+  Search,
+  AlertCircle,
+  Smartphone,
+} from 'lucide-react';
+import { api, buildCsvExportUrl, buildXlsxExportUrl } from '../api.js';
 
 function roleBadge(role) {
   if (role === 'customer') return { cls: 'info', label: 'Pelanggan' };
@@ -22,6 +30,7 @@ function formatDateTime(iso) {
 
 export function LogsTab() {
   const [logs, setLogs] = useState([]);
+  const [accounts, setAccounts] = useState([]);
   const [stats, setStats] = useState({
     total: 0,
     customer: 0,
@@ -38,6 +47,8 @@ export function LogsTab() {
     search: '',
     role: '',
     eventType: '',
+    accountId: '',
+    adminUsername: '',
     dateKey: '',
   });
 
@@ -47,6 +58,7 @@ export function LogsTab() {
     try {
       const data = await api.getLogs({ ...activeFilters, limit: 250 });
       setLogs(data.logs || []);
+      setAccounts(data.accounts || []);
       setStats(data.stats || {});
       setFirebaseEnabled(Boolean(data.firebaseEnabled));
     } catch (err) {
@@ -124,7 +136,7 @@ export function LogsTab() {
           <h3>
             <MessageSquareText size={18} /> Riwayat Chat & Form RFQ (Firestore)
           </h3>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn btn-outline btn-sm"
@@ -134,13 +146,22 @@ export function LogsTab() {
               <RefreshCw size={14} /> Refresh
             </button>
             <a
-              className="btn btn-primary btn-sm"
+              className="btn btn-outline btn-sm"
               href={buildCsvExportUrl(filters)}
               target="_blank"
               rel="noreferrer"
               style={{ textDecoration: 'none' }}
             >
-              <Download size={14} /> Export CSV (Excel)
+              <Download size={14} /> Export CSV
+            </a>
+            <a
+              className="btn btn-primary btn-sm"
+              href={buildXlsxExportUrl(filters)}
+              target="_blank"
+              rel="noreferrer"
+              style={{ textDecoration: 'none' }}
+            >
+              <FileSpreadsheet size={14} /> Export Excel (.xlsx)
             </a>
           </div>
         </div>
@@ -149,10 +170,26 @@ export function LogsTab() {
           <input
             className="input"
             type="text"
-            placeholder="Cari nomor, nama, atau isi pesan..."
+            placeholder="Cari nomor, nama, admin, atau isi pesan..."
             value={filters.search}
             onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
           />
+          <select
+            className="select"
+            value={filters.accountId}
+            onChange={(e) => {
+              const next = { ...filters, accountId: e.target.value };
+              setFilters(next);
+              loadLogs(next);
+            }}
+          >
+            <option value="">Semua Jalur WA</option>
+            {accounts.map((acc) => (
+              <option key={acc.id} value={acc.id}>
+                {acc.label} {acc.connectedPhone ? `(${acc.connectedPhone})` : ''}
+              </option>
+            ))}
+          </select>
           <select
             className="select"
             value={filters.role}
@@ -167,6 +204,14 @@ export function LogsTab() {
             <option value="bot">Bot</option>
             <option value="admin">Admin Manual</option>
           </select>
+          <input
+            className="input"
+            type="text"
+            style={{ maxWidth: 180 }}
+            placeholder="Filter nama/user admin"
+            value={filters.adminUsername}
+            onChange={(e) => setFilters((f) => ({ ...f, adminUsername: e.target.value }))}
+          />
           <select
             className="select"
             value={filters.eventType}
@@ -188,7 +233,7 @@ export function LogsTab() {
           <input
             className="input"
             type="date"
-            style={{ maxWidth: 170 }}
+            style={{ maxWidth: 165 }}
             value={filters.dateKey}
             onChange={(e) => {
               const next = { ...filters, dateKey: e.target.value };
@@ -206,8 +251,9 @@ export function LogsTab() {
             <thead>
               <tr>
                 <th>Waktu</th>
+                <th>Jalur WA</th>
                 <th>Kontak</th>
-                <th>Pengirim</th>
+                <th>Pengirim / Admin</th>
                 <th>Event</th>
                 <th>Isi Pesan</th>
               </tr>
@@ -215,22 +261,34 @@ export function LogsTab() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: 28 }}>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: 28 }}>
                     Memuat riwayat chat dari Firestore...
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: 28, color: '#64748b' }}>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: 28, color: '#64748b' }}>
                     Belum ada log chat yang cocok dengan filter.
                   </td>
                 </tr>
               ) : (
                 logs.map((item) => {
                   const rb = roleBadge(item.senderRole);
+                  const adminLabel =
+                    item.adminName ||
+                    item.meta?.adminName ||
+                    item.adminUsername ||
+                    item.meta?.adminUsername ||
+                    '';
                   return (
                     <tr key={item.id}>
                       <td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(item.createdAtIso)}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <span className="badge neutral">
+                          <Smartphone size={11} />{' '}
+                          {item.accountLabel || item.meta?.accountLabel || 'WA Utama'}
+                        </span>
+                      </td>
                       <td>
                         <strong>{item.displayName || item.phoneNumber || item.contactKey}</strong>
                         {item.phoneNumber && (
@@ -241,6 +299,14 @@ export function LogsTab() {
                       </td>
                       <td>
                         <span className={`badge ${rb.cls}`}>{rb.label}</span>
+                        {adminLabel && (
+                          <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                            {adminLabel}
+                            {item.adminUsername && item.adminName
+                              ? ` (@${item.adminUsername})`
+                              : ''}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <code>{item.eventType || item.messageType}</code>

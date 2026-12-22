@@ -10,9 +10,9 @@ import {
 } from './http-errors.js';
 import { handleAdminRoutes } from './routes/admin-routes.js';
 import { handleInboxRoutes } from './routes/inbox-routes.js';
-import { formatLogsAsCsv, handleBotRoutes } from './routes/bot-routes.js';
+import { formatLogsAsCsv, formatLogsAsXlsxBuffer, handleBotRoutes } from './routes/bot-routes.js';
 
-export { formatLogsAsCsv };
+export { formatLogsAsCsv, formatLogsAsXlsxBuffer };
 
 const MAX_BODY_BYTES = 1024 * 1024;
 

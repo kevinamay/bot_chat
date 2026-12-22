@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import ExcelJS from 'exceljs';
 import { loadConfig, serializeBotSettings, updateBotSettings } from '../src/config.js';
-import { getReplyForNow, isWithinWorkHours } from '../src/schedule.js';
+import { formatWorkSchedule, getReplyForNow, isWithinWorkHours } from '../src/schedule.js';
+import { buildOptionReplyPayload, buildWelcomeMenuPayload } from '../src/menu.js';
 import { DailyStateStore } from '../src/state.js';
 import { createMessageHandler } from '../src/message-handler.js';
 import {
@@ -15,7 +17,7 @@ import {
 import { createAdminStore } from '../src/admin-auth.js';
 import { createInboxStore, makeThreadId } from '../src/inbox-store.js';
 import { createWaAccountManager } from '../src/wa-manager.js';
-import { createApiServer, formatLogsAsCsv } from '../src/api-server.js';
+import { createApiServer, formatLogsAsCsv, formatLogsAsXlsxBuffer } from '../src/api-server.js';
 import { CONTACT_STATUS, MENU_OPTION_ID, MENU_STAGE } from '../src/constants.js';
 import {
   extractContactInfo,
@@ -1682,5 +1684,141 @@ test('src/firebase-logger.js (queryChatLogs & queryThreadMessages) dan prioritas
     );
   } finally {
     harness.cleanup();
+  }
+});
+
+test('sinkronisasi dinamis jadwal menu.json + filter jalur WA/admin & export Excel (.xlsx) + anti-formula CSV', async () => {
+  // 1) Sinkronisasi jadwal kerja dinamis ke menu.json (afterHoursIntro & Lokasi & Jam Buka)
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-sched-xlsx-test-'));
+  const envFile = path.join(tmpDir, '.env');
+  fs.writeFileSync(envFile, 'WORK_DAYS=1,2,3,4,5,6\nWORK_START=08:00\nWORK_END=16:30\n', 'utf8');
+
+  try {
+    const cfg = {
+      ...loadConfig({
+        TIMEZONE: 'Asia/Jakarta',
+        WORK_DAYS: '1,2,3,4,5,6',
+        WORK_START: '08:00',
+        WORK_END: '16:30',
+        MENU_ENABLED: 'true',
+      }),
+      envFilePath: envFile,
+    };
+    const lokasiOption = cfg.menu.options.find((o) => o.id === MENU_OPTION_ID.LOCATION);
+
+    // Default: Senin-Sabtu 08.00-16.30 WIB
+    const defaultAfter = buildWelcomeMenuPayload(cfg.menu, {
+      inWorkHours: false,
+      displayName: 'Budi',
+      config: cfg,
+    });
+    assert.match(defaultAfter.interactivePayload.interactive.body, /Senin–Sabtu, 08\.00–16\.30 WIB/);
+    const defaultLokasi = buildOptionReplyPayload(cfg.menu, lokasiOption, cfg);
+    assert.match(defaultLokasi.interactivePayload.interactive.body, /Senin – Sabtu: 08\.00 – 16\.30 WIB/);
+    assert.match(defaultLokasi.interactivePayload.interactive.body, /Minggu \/ Tanggal Merah: Tutup/);
+
+    // Ubah jadwal lewat updateBotSettings -> menu.json langsung sinkron tanpa edit manual!
+    updateBotSettings(cfg, { workDays: [1, 2, 3, 4, 5], workStart: '09:00', workEnd: '17:00' });
+    assert.equal(formatWorkSchedule(cfg).fullSchedule, 'Senin–Jumat, 09.00–17.00 WIB');
+
+    const updatedAfter = buildWelcomeMenuPayload(cfg.menu, {
+      inWorkHours: false,
+      displayName: 'Budi',
+      config: cfg,
+    });
+    assert.match(updatedAfter.interactivePayload.interactive.body, /Senin–Jumat, 09\.00–17\.00 WIB/);
+    const updatedLokasi = buildOptionReplyPayload(cfg.menu, lokasiOption, cfg);
+    assert.match(updatedLokasi.interactivePayload.interactive.body, /Senin – Jumat: 09\.00 – 17\.00 WIB/);
+    assert.match(updatedLokasi.interactivePayload.interactive.body, /Sabtu, Minggu \/ Tanggal Merah: Tutup/);
+
+    // 2) Filter jalur WA & nama admin di queryChatLogs + anti formula injection CSV + export Excel .xlsx asli
+    const sampleDocs = [
+      {
+        id: 'x1',
+        data: {
+          contactKey: '6281999990001@s.whatsapp.net',
+          phoneNumber: '6281999990001',
+          displayName: 'Riko',
+          direction: 'incoming',
+          senderRole: 'customer',
+          messageType: 'text',
+          eventType: 'customer_message',
+          text: '- Nama & Nama Perusahaan: Riko / PT Maju\n- Email: riko@maju.id',
+          waMessageId: 'XM1',
+          dateKey: '2026-12-22',
+          createdAtIso: '2026-12-22T02:00:00.000Z',
+          meta: { accountId: 'wa_sales2', accountLabel: 'WA Sales 2' },
+        },
+      },
+      {
+        id: 'x2',
+        data: {
+          contactKey: '6281999990001@s.whatsapp.net',
+          phoneNumber: '6281999990001',
+          displayName: 'Riko',
+          direction: 'outgoing',
+          senderRole: 'admin',
+          messageType: 'text',
+          eventType: 'admin_reply',
+          text: 'Siap Pak Riko, penawaran segera kami kirim.',
+          waMessageId: 'XM2',
+          dateKey: '2026-12-22',
+          createdAtIso: '2026-12-22T02:05:00.000Z',
+          meta: {
+            accountId: 'wa_sales2',
+            accountLabel: 'WA Sales 2',
+            adminUsername: 'cs_rani',
+            adminName: 'Rani CS',
+          },
+        },
+      },
+    ];
+
+    const fakeDb = {
+      collection: () => ({
+        orderBy: () => ({
+          limit: () => ({
+            async get() {
+              return { docs: sampleDocs.map((d) => ({ id: d.id, data: () => d.data })) };
+            },
+          }),
+        }),
+      }),
+    };
+    const fsLogger = createFirestoreChatLoggerFromDb(fakeDb, cfg, { log: () => {} });
+
+    const byAccount = await fsLogger.queryChatLogs({ accountId: 'wa_sales2' });
+    assert.equal(byAccount.logs.length, 2);
+    assert.equal(byAccount.logs[0].accountLabel, 'WA Sales 2');
+
+    const byAdmin = await fsLogger.queryChatLogs({ adminUsername: 'cs_rani' });
+    assert.equal(byAdmin.logs.length, 1);
+    assert.equal(byAdmin.logs[0].adminName, 'Rani CS');
+
+    // CSV menyertakan accountLabel, adminName, dan menetralkan awalan "-" pada form RFQ
+    const csv = formatLogsAsCsv(byAccount.logs);
+    assert.match(csv, /accountLabel/);
+    assert.match(csv, /adminName/);
+    assert.match(csv, /WA Sales 2/);
+    assert.match(csv, /Rani CS/);
+    assert.match(csv, /'- Nama & Nama Perusahaan:/);
+
+    // Export Excel (.xlsx) valid (ZIP header PK\x03\x04) dan bisa dibaca ulang oleh ExcelJS
+    const xlsxBuf = await formatLogsAsXlsxBuffer(byAccount.logs);
+    assert.equal(xlsxBuf[0], 0x50);
+    assert.equal(xlsxBuf[1], 0x4b);
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(xlsxBuf);
+    const sheet = wb.getWorksheet('Riwayat Chat');
+    assert.ok(sheet);
+    assert.equal(sheet.rowCount, 3); // 1 header + 2 data rows
+    assert.equal(sheet.getRow(1).getCell(3).value, 'Jalur WA');
+    assert.equal(sheet.getRow(1).getCell(8).value, 'Nama Admin');
+    assert.equal(sheet.getRow(2).getCell(3).value, 'WA Sales 2');
+    assert.equal(sheet.getRow(3).getCell(8).value, 'Rani CS');
+    assert.match(String(sheet.getRow(2).getCell(11).value), /^'- Nama & Nama Perusahaan:/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

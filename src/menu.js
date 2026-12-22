@@ -2,6 +2,19 @@ import fs from 'node:fs';
 import { getInteractiveResponse } from '@whiskeysockets/baileys';
 import { matchCategorySelection } from './catalog.js';
 import { CATEGORY_BUTTON_PREFIX, MENU_OPTION_ID, MENU_STAGE } from './constants.js';
+import { formatWorkSchedule } from './schedule.js';
+
+export function renderMenuScheduleText(text, config = null) {
+  if (!text || !text.includes('{{')) return text || '';
+  const sched = formatWorkSchedule(config);
+  return text
+    .replace(/\{\{workSchedule\}\}/g, sched.fullSchedule)
+    .replace(/\{\{workDays\}\}/g, sched.workDaysLabel)
+    .replace(/\{\{workDaysSpaced\}\}/g, sched.workDaysSpaced)
+    .replace(/\{\{workHours\}\}/g, sched.workHoursLabel)
+    .replace(/\{\{workHoursSpaced\}\}/g, sched.workHoursSpaced)
+    .replace(/\{\{closedDaysLine\}\}/g, sched.closedDaysLine);
+}
 
 export function loadMenuConfig(menuFilePath) {
   if (!menuFilePath || !fs.existsSync(menuFilePath)) {
@@ -62,11 +75,12 @@ export async function sendWithFallback(
   }
 }
 
-export function buildWelcomeMenuPayload(menuConfig, { inWorkHours, displayName = '' }) {
+export function buildWelcomeMenuPayload(menuConfig, { inWorkHours, displayName = '', config = null }) {
   const greeting = formatGreeting(menuConfig, displayName);
-  const intro = inWorkHours
+  const rawIntro = inWorkHours
     ? menuConfig.workHoursIntro
     : menuConfig.afterHoursIntro || menuConfig.workHoursIntro;
+  const intro = renderMenuScheduleText(rawIntro, config);
   const body = `${greeting}\n\n${intro}`;
   const footer = inWorkHours
     ? menuConfig.footer || ''
@@ -106,8 +120,9 @@ function getHomeButtonSpec(menuConfig) {
   };
 }
 
-export function buildOptionReplyPayload(menuConfig, option) {
+export function buildOptionReplyPayload(menuConfig, option, config = null) {
   const homeButton = getHomeButtonSpec(menuConfig);
+  const renderedReply = renderMenuScheduleText(option.reply, config);
 
   // Jika opsi memiliki copyButton (cta_copy), WhatsApp melarang mencampur CTA & quick_reply dalam 1 bubble,
   // sehingga bubble utama memakai cta_copy dan tombol Menu Utama dikirim di bubble terpisah di bawahnya.
@@ -115,7 +130,7 @@ export function buildOptionReplyPayload(menuConfig, option) {
     return {
       interactivePayload: {
         interactive: {
-          body: option.reply,
+          body: renderedReply,
           nativeFlow: {
             buttons: [
               {
@@ -128,7 +143,7 @@ export function buildOptionReplyPayload(menuConfig, option) {
         },
       },
       fallbackTextPayload: {
-        text: `${option.reply}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
+        text: `${renderedReply}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
       },
       needsSeparateHomeButton: true,
     };
@@ -137,12 +152,12 @@ export function buildOptionReplyPayload(menuConfig, option) {
   return {
     interactivePayload: {
       interactive: {
-        body: option.reply,
+        body: renderedReply,
         nativeFlow: { buttons: [homeButton] },
       },
     },
     fallbackTextPayload: {
-      text: `${option.reply}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
+      text: `${renderedReply}\n\n_(Ketik *0* untuk kembali ke ${homeButton.text})_`,
     },
     needsSeparateHomeButton: false,
   };
