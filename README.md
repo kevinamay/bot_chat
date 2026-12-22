@@ -70,5 +70,6 @@ pm2 save
 ```
 Untuk melihat QR code di VPS pertama kali, jalankan `pm2 logs wa-autoreply-bot`.
 
-## Standar Kode & Kontribusi
-Lihat [CODING_STANDARDS.md](CODING_STANDARDS.md) dan [CONTRIBUTING.md](CONTRIBUTING.md) sebelum mengubah kode atau mengirim perubahan ke repository.
+## Standar Kode, Skill, & Kontribusi
+- Lihat [CODING_STANDARDS.md](CODING_STANDARDS.md) dan [CONTRIBUTING.md](CONTRIBUTING.md) sebelum mengubah kode atau mengirim perubahan ke repository.
+- Blueprint pembuatan & pemeliharaan bot ini juga tersedia sebagai Antigravity Skill siap pakai di [.agents/skills/whatsapp-autoreply-bot/SKILL.md](.agents/skills/whatsapp-autoreply-bot/SKILL.md).
